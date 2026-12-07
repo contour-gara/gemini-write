@@ -17,7 +17,12 @@ pub struct Prompt<'a> {
     pub input: &'a str,
 }
 
-pub fn generate(api: &Api, prompt: &Prompt) -> String {
+pub struct Generated {
+    pub text: String,
+    pub usage: Option<String>,
+}
+
+pub fn generate(api: &Api, prompt: &Prompt) -> Generated {
     let body = request_body(prompt);
     let response: Value = reqwest::blocking::Client::new()
         .post(format!("{}/{API_VERSION}/interactions", api.base_url))
@@ -28,7 +33,10 @@ pub fn generate(api: &Api, prompt: &Prompt) -> String {
         .unwrap()
         .json()
         .unwrap();
-    extract_text(&response)
+    Generated {
+        text: extract_text(&response),
+        usage: summarize_usage(&response["usage"]),
+    }
 }
 
 fn request_body(prompt: &Prompt) -> Value {
@@ -51,4 +59,13 @@ fn extract_text(response: &Value) -> String {
         .iter()
         .filter_map(|block| block["text"].as_str())
         .collect()
+}
+
+fn summarize_usage(usage: &Value) -> Option<String> {
+    let counts: Vec<String> = usage
+        .as_object()?
+        .iter()
+        .filter_map(|(name, count)| Some(format!("{name}={}", count.as_u64()?)))
+        .collect();
+    (!counts.is_empty()).then(|| counts.join(" "))
 }

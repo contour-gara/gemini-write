@@ -39,5 +39,9 @@ fn main() {
         system_instruction: style.as_deref(),
         input: &input,
     };
-    println!("{}", gemini_write::generate(&api, &prompt));
+    let generated = gemini_write::generate(&api, &prompt);
+    if let Some(usage) = generated.usage {
+        eprintln!("使用トークン数: {usage}");
+    }
+    println!("{}", generated.text);
 }

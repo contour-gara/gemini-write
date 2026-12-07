@@ -167,3 +167,30 @@ async fn 思考のステップが前にあっても最後のステップの本�
 
     run(&server, &[], "指示").await.success().stdout("本文\n");
 }
+
+#[tokio::test]
+async fn 使用トークン数を標準エラー出力に出す() {
+    let server = MockServer::start().await;
+    let mut response = interaction(json!([model_output("本文")]));
+    response["usage"] = json!({
+        "total_input_tokens": 7,
+        "total_output_tokens": 23,
+        "total_thought_tokens": 49,
+        "total_tokens": 79,
+        "input_tokens_by_modality": [{ "modality": "text", "tokens": 7 }]
+    });
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(response))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    run(&server, &[], "指示")
+        .await
+        .success()
+        .stdout("本文\n")
+        .stderr(
+            "使用トークン数: total_input_tokens=7 total_output_tokens=23 \
+             total_thought_tokens=49 total_tokens=79\n",
+        );
+}
