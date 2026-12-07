@@ -88,7 +88,7 @@ pub fn generate(
     let client = reqwest::blocking::Client::builder()
         .timeout(api.timeout)
         .build()
-        .unwrap();
+        .map_err(|err| transport_error(err, api))?;
     let body = request_body(prompt);
     let mut delays = RETRY_DELAYS.iter().enumerate();
     loop {
