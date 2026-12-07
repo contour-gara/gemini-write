@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+pub const DEFAULT_BASE_URL: &str = "https://generativelanguage.googleapis.com";
 pub const API_VERSION: &str = "v1beta";
 pub const API_REVISION: &str = "2026-05-20";
 pub const DEFAULT_MODEL: &str = "gemini-4-neon";

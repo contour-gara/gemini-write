@@ -1,11 +1,13 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-
-use clap::Parser;
 use std::time::Duration;
 
-use gemini_write::{Api, DEFAULT_LEVEL, DEFAULT_MODEL, DEFAULT_TIMEOUT_SECS, Prompt};
+use clap::Parser;
+
+use gemini_write::{
+    Api, DEFAULT_BASE_URL, DEFAULT_LEVEL, DEFAULT_MODEL, DEFAULT_TIMEOUT_SECS, Prompt,
+};
 
 const API_KEY_ENV: &str = "GEMINI_WRITE_GEMINI_API_KEY";
 const BASE_URL_ENV: &str = "GEMINI_WRITE_BASE_URL";
@@ -44,7 +46,7 @@ struct Cli {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    let base_url = std::env::var(BASE_URL_ENV).unwrap();
+    let base_url = base_url(std::env::var(BASE_URL_ENV).ok());
     let api_key = std::env::var(API_KEY_ENV)
         .ok()
         .filter(|key| !key.is_empty());
@@ -88,6 +90,12 @@ fn run(cli: &Cli, api_key: Option<&str>, base_url: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn base_url(configured: Option<String>) -> String {
+    configured
+        .filter(|url| !url.is_empty())
+        .unwrap_or_else(|| DEFAULT_BASE_URL.to_string())
+}
+
 fn read_style(path: &Path) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|err| {
         format!(
@@ -106,4 +114,22 @@ fn read_input() -> Result<String, String> {
         return Err("標準入力が空でした。標準入力から指示を渡してください。".to_string());
     }
     Ok(input)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ベース_url_が未設定か空なら既定の_url_を使う() {
+        assert_eq!(base_url(None), "https://generativelanguage.googleapis.com");
+        assert_eq!(
+            base_url(Some(String::new())),
+            "https://generativelanguage.googleapis.com"
+        );
+        assert_eq!(
+            base_url(Some("http://127.0.0.1:8080".to_string())),
+            "http://127.0.0.1:8080"
+        );
+    }
 }
