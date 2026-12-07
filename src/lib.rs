@@ -54,6 +54,7 @@ pub enum Error {
     Status { status: u16, body: String },
     Timeout(Duration),
     Connection(String),
+    NoText { body: String },
 }
 
 impl fmt::Display for Error {
@@ -70,6 +71,9 @@ impl fmt::Display for Error {
             ),
             Error::Connection(reason) => {
                 write!(f, "Gemini API に接続できませんでした: {reason}。")
+            }
+            Error::NoText { body } => {
+                write!(f, "レスポンスから本文を取り出せませんでした。\n{body}")
             }
         }
     }
@@ -90,8 +94,11 @@ pub fn generate(
         let reply = send(&client, api, &body)?;
         if reply.status.is_success() {
             let response: Value = serde_json::from_str(&reply.body).unwrap();
+            let Some(text) = extract_text(&response) else {
+                return Err(Error::NoText { body: reply.body });
+            };
             return Ok(Generated {
-                text: extract_text(&response),
+                text,
                 usage: summarize_usage(&response["usage"]),
             });
         }
@@ -167,14 +174,14 @@ fn request_body(prompt: &Prompt) -> Value {
     body
 }
 
-fn extract_text(response: &Value) -> String {
+fn extract_text(response: &Value) -> Option<String> {
     let last_step = response["steps"].as_array().unwrap().last().unwrap();
-    last_step["content"]
-        .as_array()
-        .unwrap()
+    let text: String = last_step["content"]
+        .as_array()?
         .iter()
         .filter_map(|block| block["text"].as_str())
-        .collect()
+        .collect();
+    Some(text)
 }
 
 fn summarize_usage(usage: &Value) -> Option<String> {
