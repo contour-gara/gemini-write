@@ -93,14 +93,7 @@ pub fn generate(
     loop {
         let reply = send(&client, api, &body)?;
         if reply.status.is_success() {
-            let response: Value = serde_json::from_str(&reply.body).unwrap();
-            let Some(text) = extract_text(&response) else {
-                return Err(Error::NoText { body: reply.body });
-            };
-            return Ok(Generated {
-                text,
-                usage: summarize_usage(&response["usage"]),
-            });
+            return parse_response(reply.body);
         }
         if is_retryable(reply.status)
             && let Some((index, default_delay)) = delays.next()
@@ -172,6 +165,18 @@ fn request_body(prompt: &Prompt) -> Value {
         body["system_instruction"] = json!(system_instruction);
     }
     body
+}
+
+fn parse_response(body: String) -> Result<Generated, Error> {
+    let generated = serde_json::from_str::<Value>(&body)
+        .ok()
+        .and_then(|response| {
+            Some(Generated {
+                text: extract_text(&response)?,
+                usage: summarize_usage(&response["usage"]),
+            })
+        });
+    generated.ok_or(Error::NoText { body })
 }
 
 fn extract_text(response: &Value) -> Option<String> {

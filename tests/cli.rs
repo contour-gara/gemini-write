@@ -449,3 +449,22 @@ async fn steps_がないか空ならレスポンス本文を出してエラー�
             ));
     }
 }
+
+#[tokio::test]
+async fn レスポンスが_json_でなければレスポンス本文を出してエラーにする() {
+    let server = MockServer::start().await;
+    let body = "<html>Service Unavailable</html>";
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(body))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    run(&server, &[], "指示")
+        .await
+        .failure()
+        .stdout("")
+        .stderr(format!(
+            "gemini-write: レスポンスから本文を取り出せませんでした。\n{body}\n"
+        ));
+}
