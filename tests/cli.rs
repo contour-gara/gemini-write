@@ -147,3 +147,23 @@ async fn 最後のステップに複数のテキストがあればつなげて�
         .success()
         .stdout("前半の文。後半の文。\n");
 }
+
+#[tokio::test]
+async fn 思考のステップが前にあっても最後のステップの本文だけを出す() {
+    let server = MockServer::start().await;
+    let thought = json!({
+        "type": "thought",
+        "signature": "sig",
+        "summary": [{ "type": "text", "text": "考えている内容" }]
+    });
+    Mock::given(method("POST"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(interaction(json!([thought, model_output("本文")]))),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    run(&server, &[], "指示").await.success().stdout("本文\n");
+}
