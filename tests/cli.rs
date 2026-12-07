@@ -300,3 +300,22 @@ async fn 文体ルールのファイルを読めなければエラーにする()
             "gemini-write: 文体ルールファイル {missing} を読み込めませんでした: "
         )));
 }
+
+#[tokio::test]
+async fn _429_以外の_4xx_は再試行せずステータスコードとレスポンス本文を出す() {
+    let server = MockServer::start().await;
+    let body = r#"{"error":{"code":400,"message":"invalid thinking_level"}}"#;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(400).set_body_string(body))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    run(&server, &["--level", "extreme"], "指示")
+        .await
+        .failure()
+        .stdout("")
+        .stderr(format!(
+            "gemini-write: Gemini API がエラーを返しました。ステータスコードは 400 です。\n{body}\n"
+        ));
+}

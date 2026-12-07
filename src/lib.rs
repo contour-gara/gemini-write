@@ -1,3 +1,5 @@
+use std::fmt;
+
 use serde_json::{Value, json};
 
 pub const API_VERSION: &str = "v1beta";
@@ -22,21 +24,44 @@ pub struct Generated {
     pub usage: Option<String>,
 }
 
-pub fn generate(api: &Api, prompt: &Prompt) -> Generated {
+#[derive(Debug)]
+pub enum Error {
+    Status { status: u16, body: String },
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::Status { status, body } => write!(
+                f,
+                "Gemini API がエラーを返しました。ステータスコードは {status} です。\n{body}"
+            ),
+        }
+    }
+}
+
+pub fn generate(api: &Api, prompt: &Prompt) -> Result<Generated, Error> {
     let body = request_body(prompt);
-    let response: Value = reqwest::blocking::Client::new()
+    let response = reqwest::blocking::Client::new()
         .post(format!("{}/{API_VERSION}/interactions", api.base_url))
         .header("x-goog-api-key", api.api_key)
         .header("Api-Revision", API_REVISION)
         .json(&body)
         .send()
-        .unwrap()
-        .json()
         .unwrap();
-    Generated {
+    let status = response.status();
+    let body = response.text().unwrap();
+    if !status.is_success() {
+        return Err(Error::Status {
+            status: status.as_u16(),
+            body,
+        });
+    }
+    let response: Value = serde_json::from_str(&body).unwrap();
+    Ok(Generated {
         text: extract_text(&response),
         usage: summarize_usage(&response["usage"]),
-    }
+    })
 }
 
 fn request_body(prompt: &Prompt) -> Value {
