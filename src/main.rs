@@ -11,18 +11,34 @@ const API_KEY_ENV: &str = "GEMINI_WRITE_GEMINI_API_KEY";
 const BASE_URL_ENV: &str = "GEMINI_WRITE_BASE_URL";
 
 #[derive(Parser)]
-#[command(version)]
+#[command(
+    version,
+    about = "標準入力から指示を受け取り、Gemini API で文章を生成して本文だけを標準出力に出す"
+)]
 struct Cli {
-    #[arg(long, default_value = DEFAULT_MODEL)]
+    #[arg(long, default_value = DEFAULT_MODEL, help = "使用するモデル名")]
     model: String,
 
-    #[arg(long, default_value = DEFAULT_LEVEL)]
+    #[arg(
+        long,
+        default_value = DEFAULT_LEVEL,
+        help = "思考レベル。指定できる値はモデルによって異なり、CLI は検証せずそのまま API に送る"
+    )]
     level: String,
 
-    #[arg(long)]
+    #[arg(
+        long,
+        value_name = "FILE",
+        help = "文体ルールを書いたファイルのパス。中身をシステム指示として送り、省略時は送らない"
+    )]
     style: Option<PathBuf>,
 
-    #[arg(long, value_name = "SECONDS", default_value_t = DEFAULT_TIMEOUT_SECS)]
+    #[arg(
+        long,
+        value_name = "SECONDS",
+        default_value_t = DEFAULT_TIMEOUT_SECS,
+        help = "1 回のリクエストのタイムアウト秒数"
+    )]
     timeout: u64,
 }
 

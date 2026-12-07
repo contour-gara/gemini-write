@@ -476,3 +476,24 @@ async fn version_でバージョンを表示する() {
         .success()
         .stdout(format!("gemini-write {}\n", env!("CARGO_PKG_VERSION")));
 }
+
+#[tokio::test]
+async fn help_にオプションの説明と既定値を表示する() {
+    let assert = run_with_env(Some(TEST_API_KEY), "http://127.0.0.1:9", &["--help"], "")
+        .await
+        .success();
+    let stdout = String::from_utf8(assert.get_output().stdout.clone()).unwrap();
+    for expected in [
+        "標準入力から指示を受け取り、Gemini API で文章を生成して本文だけを標準出力に出す",
+        "--model <MODEL>",
+        "使用するモデル名 [default: gemini-4-neon]",
+        "--level <LEVEL>",
+        "思考レベル。指定できる値はモデルによって異なり、CLI は検証せずそのまま API に送る [default: low]",
+        "--style <FILE>",
+        "文体ルールを書いたファイルのパス。中身をシステム指示として送り、省略時は送らない",
+        "--timeout <SECONDS>",
+        "1 回のリクエストのタイムアウト秒数 [default: 600]",
+    ] {
+        assert!(stdout.contains(expected), "{stdout}");
+    }
+}
