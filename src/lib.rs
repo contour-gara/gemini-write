@@ -175,7 +175,7 @@ fn request_body(prompt: &Prompt) -> Value {
 }
 
 fn extract_text(response: &Value) -> Option<String> {
-    let last_step = response["steps"].as_array().unwrap().last().unwrap();
+    let last_step = response["steps"].as_array()?.last()?;
     let texts: Vec<&str> = last_step["content"]
         .as_array()?
         .iter()

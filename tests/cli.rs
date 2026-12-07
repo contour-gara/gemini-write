@@ -426,3 +426,26 @@ async fn 最後のステップにテキストのブロックがなければレ�
             "gemini-write: レスポンスから本文を取り出せませんでした。\n{body}\n"
         ));
 }
+
+#[tokio::test]
+async fn steps_がないか空ならレスポンス本文を出してエラーにする() {
+    for body in [
+        r#"{"id":"v1_test","status":"failed"}"#,
+        r#"{"id":"v1_test","status":"completed","steps":[]}"#,
+    ] {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(body))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        run(&server, &[], "指示")
+            .await
+            .failure()
+            .stdout("")
+            .stderr(format!(
+                "gemini-write: レスポンスから本文を取り出せませんでした。\n{body}\n"
+            ));
+    }
+}
