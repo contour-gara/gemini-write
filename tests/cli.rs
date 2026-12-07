@@ -279,3 +279,24 @@ async fn 標準入力を_utf_8_として読めなければエラーにする() {
             "gemini-write: 標準入力を読み込めませんでした: ",
         ));
 }
+
+#[tokio::test]
+async fn 文体ルールのファイルを読めなければエラーにする() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(respond_text("本文"))
+        .expect(0)
+        .mount(&server)
+        .await;
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("missing.md");
+    let missing = missing.to_str().unwrap();
+
+    run(&server, &["--style", missing], "指示")
+        .await
+        .failure()
+        .stdout("")
+        .stderr(predicates::str::starts_with(format!(
+            "gemini-write: 文体ルールファイル {missing} を読み込めませんでした: "
+        )));
+}

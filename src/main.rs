@@ -1,5 +1,5 @@
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::Parser;
@@ -41,17 +41,8 @@ fn run(cli: &Cli, api_key: Option<&str>, base_url: &str) -> Result<(), String> {
             "環境変数 {API_KEY_ENV} が設定されていません。Gemini API のキーを設定してください。"
         )
     })?;
-    let style = cli
-        .style
-        .as_ref()
-        .map(|path| std::fs::read_to_string(path).unwrap());
-    let mut input = String::new();
-    std::io::stdin()
-        .read_to_string(&mut input)
-        .map_err(|err| format!("標準入力を読み込めませんでした: {err}。"))?;
-    if input.trim().is_empty() {
-        return Err("標準入力が空でした。標準入力から指示を渡してください。".to_string());
-    }
+    let style = cli.style.as_deref().map(read_style).transpose()?;
+    let input = read_input()?;
     let api = Api { base_url, api_key };
     let prompt = Prompt {
         model: &cli.model,
@@ -65,4 +56,24 @@ fn run(cli: &Cli, api_key: Option<&str>, base_url: &str) -> Result<(), String> {
     }
     println!("{}", generated.text);
     Ok(())
+}
+
+fn read_style(path: &Path) -> Result<String, String> {
+    std::fs::read_to_string(path).map_err(|err| {
+        format!(
+            "文体ルールファイル {} を読み込めませんでした: {err}。",
+            path.display()
+        )
+    })
+}
+
+fn read_input() -> Result<String, String> {
+    let mut input = String::new();
+    std::io::stdin()
+        .read_to_string(&mut input)
+        .map_err(|err| format!("標準入力を読み込めませんでした: {err}。"))?;
+    if input.trim().is_empty() {
+        return Err("標準入力が空でした。標準入力から指示を渡してください。".to_string());
+    }
+    Ok(input)
 }
