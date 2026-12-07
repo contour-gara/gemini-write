@@ -86,7 +86,10 @@ fn run(cli: &Cli, api_key: Option<&str>, base_url: &str) -> Result<(), String> {
     if let Some(usage) = generated.usage {
         eprintln!("使用トークン数: {usage}");
     }
-    println!("{}", generated.text);
+    print!("{}", generated.text);
+    if !generated.text.ends_with('\n') {
+        println!();
+    }
     Ok(())
 }
 

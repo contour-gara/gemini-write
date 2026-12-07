@@ -518,3 +518,18 @@ async fn ベース_url_の末尾に_スラッシュがあっても同じ_url_に
     .success()
     .stdout("本文\n");
 }
+
+#[tokio::test]
+async fn 本文が改行で終わっていれば改行を足さずに出す() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(respond_text("一行目\n二行目\n"))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    run(&server, &[], "指示")
+        .await
+        .success()
+        .stdout("一行目\n二行目\n");
+}
