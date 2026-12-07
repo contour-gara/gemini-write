@@ -67,3 +67,18 @@ async fn retry_after_がなければ_1_回目は_2_秒_2_回目は_4_秒待つ()
     let delays: Vec<Duration> = retries.iter().map(|retry| retry.delay).collect();
     assert_eq!(delays, [Duration::from_secs(2), Duration::from_secs(4)]);
 }
+
+#[tokio::test]
+async fn retry_after_ヘッダーがあればその秒数だけ待つ() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(503).insert_header("Retry-After", "7"))
+        .expect(3)
+        .mount(&server)
+        .await;
+
+    let (_, retries) = generate(&server).await;
+
+    let delays: Vec<Duration> = retries.iter().map(|retry| retry.delay).collect();
+    assert_eq!(delays, [Duration::from_secs(7), Duration::from_secs(7)]);
+}

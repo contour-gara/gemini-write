@@ -68,6 +68,7 @@ pub fn generate(
             .send()
             .unwrap();
         let status = response.status();
+        let retry_after = retry_after(response.headers());
         let text = response.text().unwrap();
         if status.is_success() {
             let response: Value = serde_json::from_str(&text).unwrap();
@@ -80,7 +81,7 @@ pub fn generate(
             on_retry(&Retry {
                 attempt: attempt + 1,
                 status: status.as_u16(),
-                delay: RETRY_DELAYS[attempt],
+                delay: retry_after.unwrap_or(RETRY_DELAYS[attempt]),
             });
             attempt += 1;
             continue;
@@ -90,6 +91,11 @@ pub fn generate(
             body: text,
         });
     }
+}
+
+fn retry_after(headers: &reqwest::header::HeaderMap) -> Option<Duration> {
+    let seconds = headers.get(reqwest::header::RETRY_AFTER)?.to_str().ok()?;
+    seconds.trim().parse().ok().map(Duration::from_secs)
 }
 
 fn request_body(prompt: &Prompt) -> Value {
