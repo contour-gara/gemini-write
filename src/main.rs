@@ -7,10 +7,16 @@ const API_KEY_ENV: &str = "GEMINI_WRITE_GEMINI_API_KEY";
 const BASE_URL_ENV: &str = "GEMINI_WRITE_BASE_URL";
 
 #[derive(Parser)]
-struct Cli {}
+struct Cli {
+    #[arg(long, default_value = DEFAULT_MODEL)]
+    model: String,
+
+    #[arg(long, default_value = DEFAULT_LEVEL)]
+    level: String,
+}
 
 fn main() {
-    Cli::parse();
+    let cli = Cli::parse();
     let base_url = std::env::var(BASE_URL_ENV).unwrap();
     let api_key = std::env::var(API_KEY_ENV).unwrap_or_default();
     let mut input = String::new();
@@ -20,8 +26,8 @@ fn main() {
         api_key: &api_key,
     };
     let prompt = Prompt {
-        model: DEFAULT_MODEL,
-        level: DEFAULT_LEVEL,
+        model: &cli.model,
+        level: &cli.level,
         input: &input,
     };
     println!("{}", gemini_write::generate(&api, &prompt));

@@ -16,6 +16,10 @@ fn model_output(text: &str) -> Value {
     json!({ "type": "model_output", "content": [{ "type": "text", "text": text }] })
 }
 
+fn respond_text(text: &str) -> ResponseTemplate {
+    ResponseTemplate::new(200).set_body_json(interaction(json!([model_output(text)])))
+}
+
 async fn run(server: &MockServer, args: &[&str], stdin: &str) -> Assert {
     let base_url = server.uri();
     let args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
@@ -37,10 +41,7 @@ async fn 最後のステップの本文を標準出力に出して成功する()
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/v1beta/interactions"))
-        .respond_with(
-            ResponseTemplate::new(200)
-                .set_body_json(interaction(json!([model_output("生成された本文")]))),
-        )
+        .respond_with(respond_text("生成された本文"))
         .expect(1)
         .mount(&server)
         .await;
@@ -64,12 +65,35 @@ async fn ヘッダーと既定のモデル_思考レベルと指示を送る() {
             "input": "指示",
             "generation_config": { "thinking_level": "low" }
         })))
-        .respond_with(
-            ResponseTemplate::new(200).set_body_json(interaction(json!([model_output("本文")]))),
-        )
+        .respond_with(respond_text("本文"))
         .expect(1)
         .mount(&server)
         .await;
 
     run(&server, &[], "指示").await.success().stdout("本文\n");
+}
+
+#[tokio::test]
+async fn モデルと思考レベルを指定するとその値を送る() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1beta/interactions"))
+        .and(body_json(json!({
+            "model": "gemini-4-hydrogen",
+            "input": "指示",
+            "generation_config": { "thinking_level": "xhigh" }
+        })))
+        .respond_with(respond_text("本文"))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    run(
+        &server,
+        &["--model", "gemini-4-hydrogen", "--level", "xhigh"],
+        "指示",
+    )
+    .await
+    .success()
+    .stdout("本文\n");
 }
