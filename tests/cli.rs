@@ -497,3 +497,24 @@ async fn help_にオプションの説明と既定値を表示する() {
         assert!(stdout.contains(expected), "{stdout}");
     }
 }
+
+#[tokio::test]
+async fn ベース_url_の末尾に_スラッシュがあっても同じ_url_に送る() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1beta/interactions"))
+        .respond_with(respond_text("本文"))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    run_with_env(
+        Some(TEST_API_KEY),
+        &format!("{}/", server.uri()),
+        &[],
+        "指示",
+    )
+    .await
+    .success()
+    .stdout("本文\n");
+}

@@ -120,7 +120,10 @@ struct Reply {
 
 fn send(client: &reqwest::blocking::Client, api: &Api, body: &Value) -> Result<Reply, Error> {
     let response = client
-        .post(format!("{}/{API_VERSION}/interactions", api.base_url))
+        .post(format!(
+            "{}/{API_VERSION}/interactions",
+            api.base_url.trim_end_matches('/')
+        ))
         .header("x-goog-api-key", api.api_key)
         .header("Api-Revision", API_REVISION)
         .json(body)
