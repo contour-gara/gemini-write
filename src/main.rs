@@ -11,6 +11,7 @@ const API_KEY_ENV: &str = "GEMINI_WRITE_GEMINI_API_KEY";
 const BASE_URL_ENV: &str = "GEMINI_WRITE_BASE_URL";
 
 #[derive(Parser)]
+#[command(version)]
 struct Cli {
     #[arg(long, default_value = DEFAULT_MODEL)]
     model: String,

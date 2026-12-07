@@ -468,3 +468,11 @@ async fn レスポンスが_json_でなければレスポンス本文を出し�
             "gemini-write: レスポンスから本文を取り出せませんでした。\n{body}\n"
         ));
 }
+
+#[tokio::test]
+async fn version_でバージョンを表示する() {
+    run_with_env(Some(TEST_API_KEY), "http://127.0.0.1:9", &["--version"], "")
+        .await
+        .success()
+        .stdout(format!("gemini-write {}\n", env!("CARGO_PKG_VERSION")));
+}
