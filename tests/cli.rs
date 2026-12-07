@@ -344,3 +344,22 @@ async fn _429_なら再試行し_何回目の再試行かと理由を標準エ�
              再試行 1 回目、最大 2 回です。\n",
         );
 }
+
+#[tokio::test]
+async fn タイムアウトしたら再試行せずにタイムアウトしたことを伝える() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(respond_text("本文").set_delay(std::time::Duration::from_secs(3)))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    run(&server, &["--timeout", "1"], "指示")
+        .await
+        .failure()
+        .stdout("")
+        .stderr(
+            "gemini-write: 1 秒待っても応答がありませんでした。\
+             --timeout で待ち時間を延ばせます。\n",
+        );
+}

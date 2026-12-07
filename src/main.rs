@@ -3,7 +3,9 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::Parser;
-use gemini_write::{Api, DEFAULT_LEVEL, DEFAULT_MODEL, Prompt};
+use std::time::Duration;
+
+use gemini_write::{Api, DEFAULT_LEVEL, DEFAULT_MODEL, DEFAULT_TIMEOUT_SECS, Prompt};
 
 const API_KEY_ENV: &str = "GEMINI_WRITE_GEMINI_API_KEY";
 const BASE_URL_ENV: &str = "GEMINI_WRITE_BASE_URL";
@@ -18,6 +20,9 @@ struct Cli {
 
     #[arg(long)]
     style: Option<PathBuf>,
+
+    #[arg(long, value_name = "SECONDS", default_value_t = DEFAULT_TIMEOUT_SECS)]
+    timeout: u64,
 }
 
 fn main() -> ExitCode {
@@ -43,7 +48,11 @@ fn run(cli: &Cli, api_key: Option<&str>, base_url: &str) -> Result<(), String> {
     })?;
     let style = cli.style.as_deref().map(read_style).transpose()?;
     let input = read_input()?;
-    let api = Api { base_url, api_key };
+    let api = Api {
+        base_url,
+        api_key,
+        timeout: Duration::from_secs(cli.timeout),
+    };
     let prompt = Prompt {
         model: &cli.model,
         level: &cli.level,

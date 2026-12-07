@@ -7,12 +7,14 @@ pub const API_VERSION: &str = "v1beta";
 pub const API_REVISION: &str = "2026-05-20";
 pub const DEFAULT_MODEL: &str = "gemini-4-neon";
 pub const DEFAULT_LEVEL: &str = "low";
+pub const DEFAULT_TIMEOUT_SECS: u64 = 600;
 pub const RETRY_DELAYS: [Duration; 2] = [Duration::from_secs(2), Duration::from_secs(4)];
 pub const MAX_RETRIES: usize = RETRY_DELAYS.len();
 
 pub struct Api<'a> {
     pub base_url: &'a str,
     pub api_key: &'a str,
+    pub timeout: Duration,
 }
 
 pub struct Prompt<'a> {
@@ -50,6 +52,7 @@ impl fmt::Display for Retry {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {
     Status { status: u16, body: String },
+    Timeout(Duration),
 }
 
 impl fmt::Display for Error {
@@ -58,6 +61,11 @@ impl fmt::Display for Error {
             Error::Status { status, body } => write!(
                 f,
                 "Gemini API がエラーを返しました。ステータスコードは {status} です。\n{body}"
+            ),
+            Error::Timeout(timeout) => write!(
+                f,
+                "{} 秒待っても応答がありませんでした。--timeout で待ち時間を延ばせます。",
+                timeout.as_secs()
             ),
         }
     }
@@ -68,11 +76,14 @@ pub fn generate(
     prompt: &Prompt,
     mut on_retry: impl FnMut(&Retry),
 ) -> Result<Generated, Error> {
-    let client = reqwest::blocking::Client::new();
+    let client = reqwest::blocking::Client::builder()
+        .timeout(api.timeout)
+        .build()
+        .unwrap();
     let body = request_body(prompt);
     let mut delays = RETRY_DELAYS.iter().enumerate();
     loop {
-        let reply = send(&client, api, &body);
+        let reply = send(&client, api, &body)?;
         if reply.status.is_success() {
             let response: Value = serde_json::from_str(&reply.body).unwrap();
             return Ok(Generated {
@@ -103,19 +114,26 @@ struct Reply {
     body: String,
 }
 
-fn send(client: &reqwest::blocking::Client, api: &Api, body: &Value) -> Reply {
+fn send(client: &reqwest::blocking::Client, api: &Api, body: &Value) -> Result<Reply, Error> {
     let response = client
         .post(format!("{}/{API_VERSION}/interactions", api.base_url))
         .header("x-goog-api-key", api.api_key)
         .header("Api-Revision", API_REVISION)
         .json(body)
         .send()
-        .unwrap();
-    Reply {
+        .map_err(|err| transport_error(err, api))?;
+    Ok(Reply {
         status: response.status(),
         retry_after: retry_after(response.headers()),
-        body: response.text().unwrap(),
+        body: response.text().map_err(|err| transport_error(err, api))?,
+    })
+}
+
+fn transport_error(err: reqwest::Error, api: &Api) -> Error {
+    if err.is_timeout() {
+        return Error::Timeout(api.timeout);
     }
+    panic!("{err}")
 }
 
 fn is_retryable(status: reqwest::StatusCode) -> bool {

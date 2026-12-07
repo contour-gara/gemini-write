@@ -10,6 +10,7 @@ async fn generate(server: &MockServer) -> (Result<Generated, Error>, Vec<Retry>)
         let api = Api {
             base_url: &base_url,
             api_key: "test-api-key",
+            timeout: Duration::from_secs(10),
         };
         let prompt = Prompt {
             model: "gemini-4-neon",
