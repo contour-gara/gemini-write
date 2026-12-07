@@ -50,8 +50,11 @@ fn run(cli: &Cli, api_key: Option<&str>, base_url: &str) -> Result<(), String> {
         system_instruction: style.as_deref(),
         input: &input,
     };
-    let generated = gemini_write::generate(&api, &prompt, |retry| std::thread::sleep(retry.delay))
-        .map_err(|err| err.to_string())?;
+    let generated = gemini_write::generate(&api, &prompt, |retry| {
+        eprintln!("gemini-write: {retry}");
+        std::thread::sleep(retry.delay)
+    })
+    .map_err(|err| err.to_string())?;
     if let Some(usage) = generated.usage {
         eprintln!("使用トークン数: {usage}");
     }

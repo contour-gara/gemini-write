@@ -319,3 +319,28 @@ async fn _429_以外の_4xx_は再試行せずステータスコードとレス�
             "gemini-write: Gemini API がエラーを返しました。ステータスコードは 400 です。\n{body}\n"
         ));
 }
+
+#[tokio::test]
+async fn _429_なら再試行し_何回目の再試行かと理由を標準エラー出力に出す() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(429).insert_header("Retry-After", "0"))
+        .up_to_n_times(1)
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .respond_with(respond_text("本文"))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    run(&server, &[], "指示")
+        .await
+        .success()
+        .stdout("本文\n")
+        .stderr(
+            "gemini-write: HTTP ステータス 429 が返ったため、0 秒後に再試行します。\
+             再試行 1 回目、最大 2 回です。\n",
+        );
+}

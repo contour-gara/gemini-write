@@ -35,6 +35,18 @@ pub struct Retry {
     pub delay: Duration,
 }
 
+impl fmt::Display for Retry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "HTTP ステータス {} が返ったため、{} 秒後に再試行します。再試行 {} 回目、最大 {MAX_RETRIES} 回です。",
+            self.status,
+            self.delay.as_secs(),
+            self.attempt
+        )
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {
     Status { status: u16, body: String },
@@ -58,39 +70,56 @@ pub fn generate(
 ) -> Result<Generated, Error> {
     let client = reqwest::blocking::Client::new();
     let body = request_body(prompt);
-    let mut attempt = 0;
+    let mut delays = RETRY_DELAYS.iter().enumerate();
     loop {
-        let response = client
-            .post(format!("{}/{API_VERSION}/interactions", api.base_url))
-            .header("x-goog-api-key", api.api_key)
-            .header("Api-Revision", API_REVISION)
-            .json(&body)
-            .send()
-            .unwrap();
-        let status = response.status();
-        let retry_after = retry_after(response.headers());
-        let text = response.text().unwrap();
-        if status.is_success() {
-            let response: Value = serde_json::from_str(&text).unwrap();
+        let reply = send(&client, api, &body);
+        if reply.status.is_success() {
+            let response: Value = serde_json::from_str(&reply.body).unwrap();
             return Ok(Generated {
                 text: extract_text(&response),
                 usage: summarize_usage(&response["usage"]),
             });
         }
-        if status.is_server_error() && attempt < MAX_RETRIES {
+        if is_retryable(reply.status)
+            && let Some((index, default_delay)) = delays.next()
+        {
             on_retry(&Retry {
-                attempt: attempt + 1,
-                status: status.as_u16(),
-                delay: retry_after.unwrap_or(RETRY_DELAYS[attempt]),
+                attempt: index + 1,
+                status: reply.status.as_u16(),
+                delay: reply.retry_after.unwrap_or(*default_delay),
             });
-            attempt += 1;
             continue;
         }
         return Err(Error::Status {
-            status: status.as_u16(),
-            body: text,
+            status: reply.status.as_u16(),
+            body: reply.body,
         });
     }
+}
+
+struct Reply {
+    status: reqwest::StatusCode,
+    retry_after: Option<Duration>,
+    body: String,
+}
+
+fn send(client: &reqwest::blocking::Client, api: &Api, body: &Value) -> Reply {
+    let response = client
+        .post(format!("{}/{API_VERSION}/interactions", api.base_url))
+        .header("x-goog-api-key", api.api_key)
+        .header("Api-Revision", API_REVISION)
+        .json(body)
+        .send()
+        .unwrap();
+    Reply {
+        status: response.status(),
+        retry_after: retry_after(response.headers()),
+        body: response.text().unwrap(),
+    }
+}
+
+fn is_retryable(status: reqwest::StatusCode) -> bool {
+    status == reqwest::StatusCode::TOO_MANY_REQUESTS || status.is_server_error()
 }
 
 fn retry_after(headers: &reqwest::header::HeaderMap) -> Option<Duration> {
