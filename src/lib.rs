@@ -7,7 +7,8 @@ pub const API_VERSION: &str = "v1beta";
 pub const API_REVISION: &str = "2026-05-20";
 pub const DEFAULT_MODEL: &str = "gemini-4-neon";
 pub const DEFAULT_LEVEL: &str = "low";
-pub const MAX_RETRIES: usize = 2;
+pub const RETRY_DELAYS: [Duration; 2] = [Duration::from_secs(2), Duration::from_secs(4)];
+pub const MAX_RETRIES: usize = RETRY_DELAYS.len();
 
 pub struct Api<'a> {
     pub base_url: &'a str,
@@ -76,12 +77,12 @@ pub fn generate(
             });
         }
         if status.is_server_error() && attempt < MAX_RETRIES {
-            attempt += 1;
             on_retry(&Retry {
-                attempt,
+                attempt: attempt + 1,
                 status: status.as_u16(),
-                delay: Duration::ZERO,
+                delay: RETRY_DELAYS[attempt],
             });
+            attempt += 1;
             continue;
         }
         return Err(Error::Status {

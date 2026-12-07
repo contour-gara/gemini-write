@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use gemini_write::{Api, Error, Generated, Prompt, Retry};
 use wiremock::matchers::method;
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -49,4 +51,19 @@ async fn _5xx_が続けば_2_回まで再試行して最後のステータスコ
     );
     let statuses: Vec<u16> = retries.iter().map(|retry| retry.status).collect();
     assert_eq!(statuses, [503, 503]);
+}
+
+#[tokio::test]
+async fn retry_after_がなければ_1_回目は_2_秒_2_回目は_4_秒待つ() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(503))
+        .expect(3)
+        .mount(&server)
+        .await;
+
+    let (_, retries) = generate(&server).await;
+
+    let delays: Vec<Duration> = retries.iter().map(|retry| retry.delay).collect();
+    assert_eq!(delays, [Duration::from_secs(2), Duration::from_secs(4)]);
 }
