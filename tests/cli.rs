@@ -125,3 +125,25 @@ async fn 文体ルールのファイルの中身をシステム指示として�
     .success()
     .stdout("本文\n");
 }
+
+#[tokio::test]
+async fn 最後のステップに複数のテキストがあればつなげて出す() {
+    let server = MockServer::start().await;
+    let step = json!({
+        "type": "model_output",
+        "content": [
+            { "type": "text", "text": "前半の文。" },
+            { "type": "text", "text": "後半の文。" }
+        ]
+    });
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(interaction(json!([step]))))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    run(&server, &[], "指示")
+        .await
+        .success()
+        .stdout("前半の文。後半の文。\n");
+}

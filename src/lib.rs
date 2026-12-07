@@ -28,10 +28,7 @@ pub fn generate(api: &Api, prompt: &Prompt) -> String {
         .unwrap()
         .json()
         .unwrap();
-    response["steps"].as_array().unwrap().last().unwrap()["content"][0]["text"]
-        .as_str()
-        .unwrap()
-        .to_string()
+    extract_text(&response)
 }
 
 fn request_body(prompt: &Prompt) -> Value {
@@ -44,4 +41,14 @@ fn request_body(prompt: &Prompt) -> Value {
         body["system_instruction"] = json!(system_instruction);
     }
     body
+}
+
+fn extract_text(response: &Value) -> String {
+    let last_step = response["steps"].as_array().unwrap().last().unwrap();
+    last_step["content"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|block| block["text"].as_str())
+        .collect()
 }
