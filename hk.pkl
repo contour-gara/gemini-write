@@ -1,0 +1,32 @@
+amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+
+import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Builtins.pkl"
+
+local linters = new Mapping<String, Step> {
+  ["cargo_fmt"] = Builtins.cargo_fmt
+  ["cargo_clippy"] = (Builtins.cargo_clippy) {
+    check =
+      "cargo clippy --manifest-path {{workspace_indicator}} --all-targets --quiet -- -D warnings"
+  }
+  ["actionlint"] = Builtins.actionlint
+  ["zizmor"] = Builtins.zizmor
+  ["taplo"] = Builtins.taplo
+  ["taplo_format"] = Builtins.taplo_format
+  ["pkl"] = Builtins.pkl
+  ["pkl_format"] = Builtins.pkl_format
+}
+
+hooks {
+  ["pre-commit"] {
+    fix = false
+    stash = "git"
+    steps = linters
+  }
+  ["check"] {
+    steps = linters
+  }
+  ["fix"] {
+    fix = true
+    steps = linters
+  }
+}

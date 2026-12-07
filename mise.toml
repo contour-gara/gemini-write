@@ -1,7 +1,37 @@
 [tools]
+actionlint = "1.7.12"
 cargo-release = "1.1.7"
+gh = "2.106.1"
 hk = "2.15.0"
-rust = "1.100.1"
+pkl = "0.33.1"
+taplo = "0.10.0"
+zizmor = "1.33.1"
+
+[tools.rust]
+version = "1.100.1"
+components = ["clippy", "rustfmt"]
+targets = [
+  "x86_64-unknown-linux-musl",
+  "aarch64-unknown-linux-musl",
+  "x86_64-apple-darwin",
+  "aarch64-apple-darwin",
+  "x86_64-pc-windows-msvc",
+]
+
+[settings]
+experimental = true
 
 [env]
-GEMINI_API_KEY = { age = "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHNzaC1lZDI1NTE5IGxqQ2d1dyBZMGRuQ013WCt3d0Rrb2I3VkdhSkM4TzlUVTk4ZnRUaUpnRWkzTGxvUTJVCnBLdDg0MUFVakxkT1QyR1FOR3Fhb2piSit4SGpjd3pKZG03OEwvUDFOd1UKLT4gMXQ7cC1ncmVhc2UgQCYkdUogMSAhd1FyR0AgYHVdLGU7ClVqM2t1cXFmYVNyVFZ6anJSSXd4elNldzJQdjAyVUR1aExzQng0aWpITzEvc1l0WGRUN1VBanlYQUtOZS84UlUKUytaVUlBeDNnNnNxc29MWm9IeTJoVDZjZVZFYSsyMjBPUQotLS0gblpDQjNkWmlRb2hRc1FidmxqUXgxbVUreXhENWZ2YmRrVW1GNmpvcENDZwp+kjw248oCHrTShxcpaBaXXtU70SUNLcJGrnfYAohKzS7+LAbw7yQrdXNixa+LzCLxM09Z//FOgqRdlMS3z2vUi9rZ+i0tyLk2r+aTgVdGDdsU31wv" }
+HK_MISE = "1"
+GEMINI_WRITE_GEMINI_API_KEY = { age = "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHNzaC1lZDI1NTE5IGxqQ2d1dyBZMGRuQ013WCt3d0Rrb2I3VkdhSkM4TzlUVTk4ZnRUaUpnRWkzTGxvUTJVCnBLdDg0MUFVakxkT1QyR1FOR3Fhb2piSit4SGpjd3pKZG03OEwvUDFOd1UKLT4gMXQ7cC1ncmVhc2UgQCYkdUogMSAhd1FyR0AgYHVdLGU7ClVqM2t1cXFmYVNyVFZ6anJSSXd4elNldzJQdjAyVUR1aExzQng0aWpITzEvc1l0WGRUN1VBanlYQUtOZS84UlUKUytaVUlBeDNnNnNxc29MWm9IeTJoVDZjZVZFYSsyMjBPUQotLS0gblpDQjNkWmlRb2hRc1FidmxqUXgxbVUreXhENWZ2YmRrVW1GNmpvcENDZwp+kjw248oCHrTShxcpaBaXXtU70SUNLcJGrnfYAohKzS7+LAbw7yQrdXNixa+LzCLxM09Z//FOgqRdlMS3z2vUi9rZ+i0tyLk2r+aTgVdGDdsU31wv" }
+
+[tasks]
+test = "cargo test"
+lint = "hk check --all"
+fix = "hk fix --all"
+actions-lock = "gh actions-lock"
+
+[tasks.release]
+raw = true
+usage = 'arg "[level]" help="cargo release に渡す版上げの段階か版番号" default="patch"'
+run = "cargo release ${usage_level?} --execute"
