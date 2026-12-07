@@ -1,0 +1,98 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+env:
+  MISE_AGE_STRICT: "false"
+
+jobs:
+  create-release:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.5.0
+        with:
+          install_args: rust
+          cache: false
+      - name: Check version matches tag
+        run: |
+          version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
+          if [ "$version" != "${GITHUB_REF_NAME#v}" ]; then
+            echo "Cargo.toml の version $version とタグ $GITHUB_REF_NAME が一致しません。両方を揃えてください。" >&2
+            exit 1
+          fi
+      - uses: taiki-e/create-gh-release-action@v1.12.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  upload:
+    needs: create-release
+    strategy:
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-26.04
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-26.04-arm
+          - target: x86_64-apple-darwin
+            os: macos-26
+          - target: aarch64-apple-darwin
+            os: macos-26
+          - target: x86_64-pc-windows-msvc
+            os: windows-2025-vs2026
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.5.0
+        with:
+          install_args: rust
+          cache: false
+      - name: Install musl tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - uses: taiki-e/upload-rust-binary-action@v1.30.2
+        with:
+          bin: gemini-write
+          target: ${{ matrix.target }}
+          build-tool: cargo
+          locked: true
+          tar: unix
+          zip: windows
+          include: README.md,LICENSE
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  checksums:
+    needs: upload
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download release archives
+        run: gh release download "$GITHUB_REF_NAME" -p '*.tar.gz' -p '*.zip' -R "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Write SHA256SUMS
+        run: sha256sum -- *.tar.gz *.zip > SHA256SUMS
+      - uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: |
+            *.tar.gz
+            *.zip
+      - name: Upload SHA256SUMS
+        run: gh release upload "$GITHUB_REF_NAME" SHA256SUMS -R "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

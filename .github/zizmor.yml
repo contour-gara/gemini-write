@@ -1,0 +1,9 @@
+# uses: をタグ指定のままにするため、unpinned-uses を ref-pin にしています。
+# gh actions-lock が .github/workflows/actions.lock でコミットに固定し、
+# 実行時はそれを使うためです。
+# zizmor の既定はハッシュ指定を求めるため緩めています。
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "*": ref-pin
