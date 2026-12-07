@@ -47,6 +47,9 @@ fn run(cli: &Cli, api_key: Option<&str>, base_url: &str) -> Result<(), String> {
         .map(|path| std::fs::read_to_string(path).unwrap());
     let mut input = String::new();
     std::io::stdin().read_to_string(&mut input).unwrap();
+    if input.trim().is_empty() {
+        return Err("標準入力が空でした。標準入力から指示を渡してください。".to_string());
+    }
     let api = Api { base_url, api_key };
     let prompt = Prompt {
         model: &cli.model,

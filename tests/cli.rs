@@ -238,3 +238,21 @@ async fn api_キーの環境変数が空ならエラーにする() {
         .stdout("")
         .stderr(predicates::str::contains("GEMINI_WRITE_GEMINI_API_KEY"));
 }
+
+#[tokio::test]
+async fn 標準入力が空ならエラーにする() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(respond_text("本文"))
+        .expect(0)
+        .mount(&server)
+        .await;
+
+    for stdin in ["", " \n"] {
+        run(&server, &[], stdin)
+            .await
+            .failure()
+            .stdout("")
+            .stderr("gemini-write: 標準入力が空でした。標準入力から指示を渡してください。\n");
+    }
+}
