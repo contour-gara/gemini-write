@@ -21,12 +21,21 @@ fn respond_text(text: &str) -> ResponseTemplate {
 }
 
 async fn run(server: &MockServer, args: &[&str], stdin: &str) -> Assert {
-    let base_url = server.uri();
+    run_with_env(Some(TEST_API_KEY), &server.uri(), args, stdin).await
+}
+
+async fn run_with_env(api_key: Option<&str>, base_url: &str, args: &[&str], stdin: &str) -> Assert {
+    let api_key = api_key.map(str::to_string);
+    let base_url = base_url.to_string();
     let args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
     let stdin = stdin.to_string();
     tokio::task::spawn_blocking(move || {
-        cargo_bin_cmd!("gemini-write")
-            .env(API_KEY_ENV, TEST_API_KEY)
+        let mut command = cargo_bin_cmd!("gemini-write");
+        match api_key {
+            Some(api_key) => command.env(API_KEY_ENV, api_key),
+            None => command.env_remove(API_KEY_ENV),
+        };
+        command
             .env(BASE_URL_ENV, base_url)
             .args(args)
             .write_stdin(stdin)
@@ -192,5 +201,24 @@ async fn 使用トークン数を標準エラー出力に出す() {
         .stderr(
             "使用トークン数: total_input_tokens=7 total_output_tokens=23 \
              total_thought_tokens=49 total_tokens=79\n",
+        );
+}
+
+#[tokio::test]
+async fn api_キーの環境変数がなければエラーにする() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(respond_text("本文"))
+        .expect(0)
+        .mount(&server)
+        .await;
+
+    run_with_env(None, &server.uri(), &[], "指示")
+        .await
+        .failure()
+        .stdout("")
+        .stderr(
+            "gemini-write: 環境変数 GEMINI_WRITE_GEMINI_API_KEY が設定されていません。\
+             Gemini API のキーを設定してください。\n",
         );
 }
