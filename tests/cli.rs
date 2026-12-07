@@ -1,5 +1,6 @@
 use assert_cmd::assert::Assert;
 use assert_cmd::cargo::cargo_bin_cmd;
+use predicates::prelude::*;
 use serde_json::{Value, json};
 use wiremock::matchers::{body_json, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -362,4 +363,27 @@ async fn タイムアウトしたら再試行せずにタイムアウトした�
             "gemini-write: 1 秒待っても応答がありませんでした。\
              --timeout で待ち時間を延ばせます。\n",
         );
+}
+
+#[tokio::test]
+async fn 通信エラーなら再試行せずにエラーにする() {
+    let closed_port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+
+    run_with_env(
+        Some(TEST_API_KEY),
+        &format!("http://127.0.0.1:{closed_port}"),
+        &[],
+        "指示",
+    )
+    .await
+    .failure()
+    .stdout("")
+    .stderr(predicates::str::starts_with(
+        "gemini-write: Gemini API に接続できませんでした: ",
+    ))
+    .stderr(predicates::str::contains("再試行").not());
 }

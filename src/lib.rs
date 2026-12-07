@@ -53,6 +53,7 @@ impl fmt::Display for Retry {
 pub enum Error {
     Status { status: u16, body: String },
     Timeout(Duration),
+    Connection(String),
 }
 
 impl fmt::Display for Error {
@@ -67,6 +68,9 @@ impl fmt::Display for Error {
                 "{} 秒待っても応答がありませんでした。--timeout で待ち時間を延ばせます。",
                 timeout.as_secs()
             ),
+            Error::Connection(reason) => {
+                write!(f, "Gemini API に接続できませんでした: {reason}。")
+            }
         }
     }
 }
@@ -133,7 +137,13 @@ fn transport_error(err: reqwest::Error, api: &Api) -> Error {
     if err.is_timeout() {
         return Error::Timeout(api.timeout);
     }
-    panic!("{err}")
+    let mut reason = err.to_string();
+    let mut source = std::error::Error::source(&err);
+    while let Some(cause) = source {
+        reason.push_str(&format!(": {cause}"));
+        source = cause.source();
+    }
+    Error::Connection(reason)
 }
 
 fn is_retryable(status: reqwest::StatusCode) -> bool {
