@@ -13,15 +13,12 @@ pub struct Api<'a> {
 pub struct Prompt<'a> {
     pub model: &'a str,
     pub level: &'a str,
+    pub system_instruction: Option<&'a str>,
     pub input: &'a str,
 }
 
 pub fn generate(api: &Api, prompt: &Prompt) -> String {
-    let body = json!({
-        "model": prompt.model,
-        "input": prompt.input,
-        "generation_config": { "thinking_level": prompt.level },
-    });
+    let body = request_body(prompt);
     let response: Value = reqwest::blocking::Client::new()
         .post(format!("{}/{API_VERSION}/interactions", api.base_url))
         .header("x-goog-api-key", api.api_key)
@@ -35,4 +32,16 @@ pub fn generate(api: &Api, prompt: &Prompt) -> String {
         .as_str()
         .unwrap()
         .to_string()
+}
+
+fn request_body(prompt: &Prompt) -> Value {
+    let mut body = json!({
+        "model": prompt.model,
+        "input": prompt.input,
+        "generation_config": { "thinking_level": prompt.level },
+    });
+    if let Some(system_instruction) = prompt.system_instruction {
+        body["system_instruction"] = json!(system_instruction);
+    }
+    body
 }

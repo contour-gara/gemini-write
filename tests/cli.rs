@@ -97,3 +97,31 @@ async fn モデルと思考レベルを指定するとその値を送る() {
     .success()
     .stdout("本文\n");
 }
+
+#[tokio::test]
+async fn 文体ルールのファイルの中身をシステム指示として送る() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1beta/interactions"))
+        .and(body_json(json!({
+            "model": "gemini-4-neon",
+            "system_instruction": "です・ます調で書く。\n",
+            "input": "指示",
+            "generation_config": { "thinking_level": "low" }
+        })))
+        .respond_with(respond_text("本文"))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let style = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(style.path(), "です・ます調で書く。\n").unwrap();
+
+    run(
+        &server,
+        &["--style", style.path().to_str().unwrap()],
+        "指示",
+    )
+    .await
+    .success()
+    .stdout("本文\n");
+}
