@@ -46,7 +46,9 @@ fn run(cli: &Cli, api_key: Option<&str>, base_url: &str) -> Result<(), String> {
         .as_ref()
         .map(|path| std::fs::read_to_string(path).unwrap());
     let mut input = String::new();
-    std::io::stdin().read_to_string(&mut input).unwrap();
+    std::io::stdin()
+        .read_to_string(&mut input)
+        .map_err(|err| format!("標準入力を読み込めませんでした: {err}。"))?;
     if input.trim().is_empty() {
         return Err("標準入力が空でした。標準入力から指示を渡してください。".to_string());
     }

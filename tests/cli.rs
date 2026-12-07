@@ -20,15 +20,20 @@ fn respond_text(text: &str) -> ResponseTemplate {
     ResponseTemplate::new(200).set_body_json(interaction(json!([model_output(text)])))
 }
 
-async fn run(server: &MockServer, args: &[&str], stdin: &str) -> Assert {
+async fn run(server: &MockServer, args: &[&str], stdin: impl AsRef<[u8]>) -> Assert {
     run_with_env(Some(TEST_API_KEY), &server.uri(), args, stdin).await
 }
 
-async fn run_with_env(api_key: Option<&str>, base_url: &str, args: &[&str], stdin: &str) -> Assert {
+async fn run_with_env(
+    api_key: Option<&str>,
+    base_url: &str,
+    args: &[&str],
+    stdin: impl AsRef<[u8]>,
+) -> Assert {
     let api_key = api_key.map(str::to_string);
     let base_url = base_url.to_string();
     let args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
-    let stdin = stdin.to_string();
+    let stdin = stdin.as_ref().to_vec();
     tokio::task::spawn_blocking(move || {
         let mut command = cargo_bin_cmd!("gemini-write");
         match api_key {
@@ -255,4 +260,22 @@ async fn 標準入力が空ならエラーにする() {
             .stdout("")
             .stderr("gemini-write: 標準入力が空でした。標準入力から指示を渡してください。\n");
     }
+}
+
+#[tokio::test]
+async fn 標準入力を_utf_8_として読めなければエラーにする() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(respond_text("本文"))
+        .expect(0)
+        .mount(&server)
+        .await;
+
+    run(&server, &[], [0xff, 0xfe, 0xfd])
+        .await
+        .failure()
+        .stdout("")
+        .stderr(predicates::str::starts_with(
+            "gemini-write: 標準入力を読み込めませんでした: ",
+        ));
 }
