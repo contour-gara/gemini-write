@@ -1,7 +1,6 @@
 [tools]
 actionlint = "1.7.12"
 cargo-release = "1.1.7"
-gh = "2.106.1"
 hk = "2.15.0"
 pkl = "0.33.1"
 taplo = "0.10.0"
