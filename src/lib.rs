@@ -1,4 +1,5 @@
 use std::fmt;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -6,6 +7,7 @@ pub const API_VERSION: &str = "v1beta";
 pub const API_REVISION: &str = "2026-05-20";
 pub const DEFAULT_MODEL: &str = "gemini-4-neon";
 pub const DEFAULT_LEVEL: &str = "low";
+pub const MAX_RETRIES: usize = 2;
 
 pub struct Api<'a> {
     pub base_url: &'a str,
@@ -19,12 +21,20 @@ pub struct Prompt<'a> {
     pub input: &'a str,
 }
 
+#[derive(Debug)]
 pub struct Generated {
     pub text: String,
     pub usage: Option<String>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
+pub struct Retry {
+    pub attempt: usize,
+    pub status: u16,
+    pub delay: Duration,
+}
+
+#[derive(Debug, PartialEq, Eq)]
 pub enum Error {
     Status { status: u16, body: String },
 }
@@ -40,28 +50,45 @@ impl fmt::Display for Error {
     }
 }
 
-pub fn generate(api: &Api, prompt: &Prompt) -> Result<Generated, Error> {
+pub fn generate(
+    api: &Api,
+    prompt: &Prompt,
+    mut on_retry: impl FnMut(&Retry),
+) -> Result<Generated, Error> {
+    let client = reqwest::blocking::Client::new();
     let body = request_body(prompt);
-    let response = reqwest::blocking::Client::new()
-        .post(format!("{}/{API_VERSION}/interactions", api.base_url))
-        .header("x-goog-api-key", api.api_key)
-        .header("Api-Revision", API_REVISION)
-        .json(&body)
-        .send()
-        .unwrap();
-    let status = response.status();
-    let body = response.text().unwrap();
-    if !status.is_success() {
+    let mut attempt = 0;
+    loop {
+        let response = client
+            .post(format!("{}/{API_VERSION}/interactions", api.base_url))
+            .header("x-goog-api-key", api.api_key)
+            .header("Api-Revision", API_REVISION)
+            .json(&body)
+            .send()
+            .unwrap();
+        let status = response.status();
+        let text = response.text().unwrap();
+        if status.is_success() {
+            let response: Value = serde_json::from_str(&text).unwrap();
+            return Ok(Generated {
+                text: extract_text(&response),
+                usage: summarize_usage(&response["usage"]),
+            });
+        }
+        if status.is_server_error() && attempt < MAX_RETRIES {
+            attempt += 1;
+            on_retry(&Retry {
+                attempt,
+                status: status.as_u16(),
+                delay: Duration::ZERO,
+            });
+            continue;
+        }
         return Err(Error::Status {
             status: status.as_u16(),
-            body,
+            body: text,
         });
     }
-    let response: Value = serde_json::from_str(&body).unwrap();
-    Ok(Generated {
-        text: extract_text(&response),
-        usage: summarize_usage(&response["usage"]),
-    })
 }
 
 fn request_body(prompt: &Prompt) -> Value {

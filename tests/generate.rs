@@ -1,0 +1,52 @@
+use gemini_write::{Api, Error, Generated, Prompt, Retry};
+use wiremock::matchers::method;
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+async fn generate(server: &MockServer) -> (Result<Generated, Error>, Vec<Retry>) {
+    let base_url = server.uri();
+    tokio::task::spawn_blocking(move || {
+        let api = Api {
+            base_url: &base_url,
+            api_key: "test-api-key",
+        };
+        let prompt = Prompt {
+            model: "gemini-4-neon",
+            level: "low",
+            system_instruction: None,
+            input: "指示",
+        };
+        let mut retries = Vec::new();
+        let result = gemini_write::generate(&api, &prompt, |retry| retries.push(retry.clone()));
+        (result, retries)
+    })
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn _5xx_が続けば_2_回まで再試行して最後のステータスコードと本文を返す() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(503).set_body_string("unavailable"))
+        .up_to_n_times(2)
+        .expect(2)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(500).set_body_string("internal"))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let (result, retries) = generate(&server).await;
+
+    assert_eq!(
+        result.unwrap_err(),
+        Error::Status {
+            status: 500,
+            body: "internal".to_string()
+        }
+    );
+    let statuses: Vec<u16> = retries.iter().map(|retry| retry.status).collect();
+    assert_eq!(statuses, [503, 503]);
+}
