@@ -23,7 +23,9 @@ struct Cli {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let base_url = std::env::var(BASE_URL_ENV).unwrap();
-    let api_key = std::env::var(API_KEY_ENV).ok();
+    let api_key = std::env::var(API_KEY_ENV)
+        .ok()
+        .filter(|key| !key.is_empty());
     match run(&cli, api_key.as_deref(), &base_url) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {

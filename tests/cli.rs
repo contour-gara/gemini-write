@@ -222,3 +222,19 @@ async fn api_キーの環境変数がなければエラーにする() {
              Gemini API のキーを設定してください。\n",
         );
 }
+
+#[tokio::test]
+async fn api_キーの環境変数が空ならエラーにする() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(respond_text("本文"))
+        .expect(0)
+        .mount(&server)
+        .await;
+
+    run_with_env(Some(""), &server.uri(), &[], "指示")
+        .await
+        .failure()
+        .stdout("")
+        .stderr(predicates::str::contains("GEMINI_WRITE_GEMINI_API_KEY"));
+}
