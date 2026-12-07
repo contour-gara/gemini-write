@@ -176,12 +176,12 @@ fn request_body(prompt: &Prompt) -> Value {
 
 fn extract_text(response: &Value) -> Option<String> {
     let last_step = response["steps"].as_array().unwrap().last().unwrap();
-    let text: String = last_step["content"]
+    let texts: Vec<&str> = last_step["content"]
         .as_array()?
         .iter()
         .filter_map(|block| block["text"].as_str())
         .collect();
-    Some(text)
+    (!texts.is_empty()).then(|| texts.concat())
 }
 
 fn summarize_usage(usage: &Value) -> Option<String> {
