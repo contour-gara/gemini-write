@@ -1,7 +1,7 @@
 use assert_cmd::assert::Assert;
 use assert_cmd::cargo::cargo_bin_cmd;
 use serde_json::{Value, json};
-use wiremock::matchers::{method, path};
+use wiremock::matchers::{body_json, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const API_KEY_ENV: &str = "GEMINI_WRITE_GEMINI_API_KEY";
@@ -49,4 +49,27 @@ async fn 最後のステップの本文を標準出力に出して成功する()
         .await
         .success()
         .stdout("生成された本文\n");
+}
+
+#[tokio::test]
+async fn ヘッダーと既定のモデル_思考レベルと指示を送る() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1beta/interactions"))
+        .and(header("x-goog-api-key", TEST_API_KEY))
+        .and(header("api-revision", "2026-05-20"))
+        .and(header("content-type", "application/json"))
+        .and(body_json(json!({
+            "model": "gemini-4-neon",
+            "input": "指示",
+            "generation_config": { "thinking_level": "low" }
+        })))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(interaction(json!([model_output("本文")]))),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    run(&server, &[], "指示").await.success().stdout("本文\n");
 }
