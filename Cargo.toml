@@ -1,0 +1,24 @@
+[package]
+name = "gemini-write"
+version = "0.1.0"
+edition = "2024"
+license = "CC0-1.0"
+repository = "https://github.com/contour-gara/gemini-write"
+publish = false
+
+[dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
+reqwest = { version = "0.13.5", default-features = false, features = [
+  "blocking",
+  "json",
+  "rustls",
+] }
+serde_json = "1.0.157"
+
+[dev-dependencies]
+assert_cmd = "2.2.2"
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }
+wiremock = "0.6.5"
+
+[profile.release]
+strip = true
