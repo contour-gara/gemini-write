@@ -3,6 +3,7 @@ actionlint = "1.7.12"
 cargo-release = "1.1.7"
 hk = "2.15.0"
 pkl = "0.33.1"
+shellcheck = "0.12.0"
 taplo = "0.10.0"
 zizmor = "1.33.1"
 
