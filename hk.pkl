@@ -20,7 +20,20 @@ hooks {
   ["pre-commit"] {
     fix = false
     stash = "git"
-    steps = linters
+    steps = (linters) {
+      // linters ではなく pre-commit フックだけに入れています。CI のランナーには
+      // gh-actions-lock が入っていないため、linters に入れると CI の hk check --all
+      // が失敗します。CI では ci.yml の actions-lock ジョブが actions.lock を確かめています。
+      ["actions_lock"] = new Step {
+        glob =
+          List(
+            ".github/workflows/*.yml",
+            ".github/workflows/*.yaml",
+            ".github/workflows/actions.lock",
+          )
+        check = "gh actions-lock --verify-local"
+      }
+    }
   }
   ["check"] {
     steps = linters

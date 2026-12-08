@@ -87,7 +87,7 @@ SDK は使わず、Gemini API の Interactions API を REST で直接呼びま�
 1. リポジトリを clone したら `mise install` でツールを入れます。
 2. `hk install --mise` で Git のフックを入れます。
 
-フックは hk で動き、コミットのたびに cargo fmt、cargo clippy、actionlint、zizmor、taplo、pkl のチェックを走らせます。gh はグローバルに入れたものを使います。gh の拡張機能 gh-actions-lock を次のコマンドで入れておきます。
+フックは hk で動き、コミットのたびに cargo fmt、cargo clippy、actionlint、zizmor、taplo、pkl のチェックを走らせます。ワークフローか `.github/workflows/actions.lock` をコミットに含むときは、`gh actions-lock --verify-local` も走ります。gh はグローバルに入れたものを使います。このフックで使うため、gh の拡張機能 gh-actions-lock を次のコマンドで入れておきます。
 
 ```sh
 gh extension install github/gh-actions-lock
@@ -119,6 +119,8 @@ CI では復号の鍵がないため、ワークフローの env に `MISE_AGE_S
 ### ワークフローを変えたとき
 
 GitHub Actions のワークフローで使うアクションは、gh actions-lock で `.github/workflows/actions.lock` に固定しています。ワークフローを作ったときや、uses: を追加・変更・削除したときは、`mise run actions-lock` を実行します。更新した `.github/workflows/actions.lock` はワークフローと一緒にコミットします。`.github/workflows/actions.lock` は手で編集しません。
+
+コミット時には pre-commit フックが `gh actions-lock --verify-local` を実行し、`.github/workflows/actions.lock` の記録漏れを確かめます。記録漏れがあるとコミットが失敗するため、`mise run actions-lock` を実行し、更新された `.github/workflows/actions.lock` をコミットに含めて直します。上流でタグが別のコミットに付け替えられたことや、記録したコミットがもう存在しないことはこのチェックでは分からず、CI の actions-lock ジョブが確かめます。なお、このチェックは `mise run lint` では走りません。
 
 CI は main への push で動き、hk check --all と cargo test を実行します。あわせて `.github/workflows/actions.lock` が最新かどうかを確かめます。
 
