@@ -224,7 +224,7 @@ async fn api_キーの環境変数がなければエラーにする() {
         .failure()
         .stdout("")
         .stderr(
-            "gemini-write: 環境変数 GEMINI_WRITE_GEMINI_API_KEY が設定されていません。\
+            "gemini-write: 環境変数 GEMINI_WRITE_GEMINI_API_KEY が未設定か空です。\
              Gemini API のキーを設定してください。\n",
         );
 }
@@ -255,11 +255,9 @@ async fn 標準入力が空ならエラーにする() {
         .await;
 
     for stdin in ["", " \n"] {
-        run(&server, &[], stdin)
-            .await
-            .failure()
-            .stdout("")
-            .stderr("gemini-write: 標準入力が空でした。標準入力から指示を渡してください。\n");
+        run(&server, &[], stdin).await.failure().stdout("").stderr(
+            "gemini-write: 標準入力が空か空白だけです。標準入力から指示を渡してください。\n",
+        );
     }
 }
 
@@ -277,7 +275,7 @@ async fn 標準入力を_utf_8_として読めなければエラーにする() {
         .failure()
         .stdout("")
         .stderr(predicates::str::starts_with(
-            "gemini-write: 標準入力を読み込めませんでした: ",
+            "gemini-write: 標準入力を読めませんでした: ",
         ));
 }
 
@@ -298,7 +296,7 @@ async fn 文体ルールのファイルを読めなければエラーにする()
         .failure()
         .stdout("")
         .stderr(predicates::str::starts_with(format!(
-            "gemini-write: 文体ルールファイル {missing} を読み込めませんでした: "
+            "gemini-write: 文体ルールのファイル {missing} を読めませんでした: "
         )));
 }
 
@@ -317,7 +315,7 @@ async fn _429_以外の_4xx_は再試行せずステータスコードとレス�
         .failure()
         .stdout("")
         .stderr(format!(
-            "gemini-write: Gemini API がエラーを返しました。ステータスコードは 400 です。\n{body}\n"
+            "gemini-write: Gemini API がステータスコード 400 でエラーを返しました。\n{body}\n"
         ));
 }
 
@@ -342,7 +340,7 @@ async fn _429_なら再試行し_何回目の再試行かと理由を標準エ�
         .stdout("本文\n")
         .stderr(
             "gemini-write: HTTP ステータス 429 が返ったため、0 秒後に再試行します。\
-             再試行 1 回目、最大 2 回です。\n",
+             2 回中 1 回目です。\n",
         );
 }
 
@@ -361,7 +359,7 @@ async fn タイムアウトしたら再試行せずにタイムアウトした�
         .stdout("")
         .stderr(
             "gemini-write: 1 秒待っても応答がありませんでした。\
-             --timeout で待ち時間を延ばせます。\n",
+             --timeout で待ち時間を延長できます。\n",
         );
 }
 
@@ -484,13 +482,13 @@ async fn help_にオプションの説明と既定値を表示する() {
         .success();
     let stdout = String::from_utf8(assert.get_output().stdout.clone()).unwrap();
     for expected in [
-        "標準入力から指示を受け取り、Gemini API で文章を生成して本文だけを標準出力に出す",
+        "標準入力から受け取った指示で Gemini API に文章を生成させ、本文だけを標準出力へ出す",
         "--model <MODEL>",
-        "使用するモデル名 [default: gemini-4-neon]",
+        "使うモデルの名前 [default: gemini-4-neon]",
         "--level <LEVEL>",
-        "思考レベル。指定できる値はモデルによって異なり、CLI は検証せずそのまま API に送る [default: low]",
+        "思考レベルで、モデルごとに指定できる値が異なり、値は検証せずそのまま API へ渡す [default: low]",
         "--style <FILE>",
-        "文体ルールを書いたファイルのパス。中身をシステム指示として送り、省略時は送らない",
+        "システム指示として送る文体ルールファイルのパスで、省略時はシステム指示を送らない",
         "--timeout <SECONDS>",
         "1 回のリクエストのタイムアウト秒数 [default: 600]",
     ] {

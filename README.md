@@ -1,12 +1,12 @@
 # gemini-write
 
-> Gemini API で日本語の文章を生成する CLI です。
+> Gemini API で日本語の文章を生成する CLI
 
 ```sh
 gemini-write [--model <MODEL>] [--level <LEVEL>] [--style <FILE>] [--timeout <SECONDS>] < 指示.txt > 出力.md
 ```
 
-gemini-write は、Claude Code から呼び出し、日本語の文章の生成を Gemini のモデルへ任せるために作った Rust 製の CLI です。指示を標準入力から受け取り、生成された本文だけを標準出力に出します。既定のモデルは `gemini-4-neon` で、`--model` で別のモデルに切り替えられます。
+Claude Code から呼び出し、日本語の文章の生成を Gemini のモデルに任せるために作った Rust 製の CLI です。標準入力から指示を受け取り、生成された本文だけを標準出力へ出します。既定のモデルは `gemini-4-neon` で、`--model` で別のモデルに切り替えられます。
 
 ## インストール
 
@@ -16,7 +16,7 @@ mise の github バックエンドでインストールします。
 mise use -g github:contour-gara/gemini-write
 ```
 
-mise は GitHub Releases に添付したバイナリを取得します。配布するバイナリは Linux の x86_64 と aarch64、macOS の Apple Silicon と Intel、Windows の x86_64 の 5 種類です。Linux 向けは musl で静的リンクしています。
+mise は GitHub Releases に添付したバイナリを取得します。配布するバイナリは、Linux の x86_64 と aarch64、macOS の Apple Silicon と Intel、Windows の x86_64 の 5 種類です。Linux 向けは musl で静的リンクしています。
 
 ## 使い方
 
@@ -26,9 +26,9 @@ mise は GitHub Releases に添付したバイナリを取得します。配布�
 gemini-write [--model <MODEL>] [--level <LEVEL>] [--style <FILE>] [--timeout <SECONDS>] < 指示.txt > 出力.md
 ```
 
-指示は標準入力から渡します。標準入力が空のときはエラーになります。生成が終わってから、本文だけをまとめて標準出力に出し、ストリーミングはしません。本文が改行で終わっていないときは、末尾に改行を 1 つ足します。
+指示は標準入力から渡します。標準入力が空ならエラーになります。生成が完了すると、本文だけをまとめて標準出力へ出します。ストリーミングは行いません。本文が改行で終わらない場合は、末尾に改行を 1 つ追加します。
 
-エラーや再試行のメッセージは標準エラー出力に出します。レスポンスに使用トークン数があれば、`使用トークン数: total_input_tokens=7 total_output_tokens=23` のような行を標準エラー出力に出します。終了コードは成功したら 0、失敗したら 1、オプションの書き方が間違っているときは 2 です。
+エラーと再試行のメッセージは標準エラー出力へ出します。レスポンスに使用トークン数がある場合は、`使用トークン数: total_input_tokens=7 total_output_tokens=23` のような行を標準エラー出力へ出します。終了コードは、成功で 0、失敗で 1、オプションの書き方の誤りで 2 です。
 
 文体ルールを渡す例です。
 
@@ -36,7 +36,7 @@ gemini-write [--model <MODEL>] [--level <LEVEL>] [--style <FILE>] [--timeout <SE
 gemini-write --style style.md < 指示.txt > 出力.md
 ```
 
-モデルと思考レベルを変える例です。
+モデルと思考レベルを変更する例です。
 
 ```sh
 gemini-write --model gemini-4-hydrogen --level high < 指示.txt
@@ -46,96 +46,102 @@ gemini-write --model gemini-4-hydrogen --level high < 指示.txt
 
 | オプション | 説明 | 既定値 |
 | --- | --- | --- |
-| `--model <MODEL>` | 使うモデルの名前を指定します。 | `gemini-4-neon` |
-| `--level <LEVEL>` | 思考レベルを指定します。 | `low` |
-| `--style <FILE>` | 文体ルールを書いたファイルのパスを指定します。 | なし |
-| `--timeout <SECONDS>` | 1 回のリクエストのタイムアウトを秒で指定します。 | `600` |
-| `--version` | バージョンを表示します。 | - |
-| `--help` | 使い方を表示します。 | - |
+| `--model <MODEL>` | 使うモデルの名前 | `gemini-4-neon` |
+| `--level <LEVEL>` | 思考レベル | `low` |
+| `--style <FILE>` | 文体ルールを書いたファイルのパス | なし |
+| `--timeout <SECONDS>` | 1 回のリクエストのタイムアウト秒数 | `600` |
+| `--version` | バージョンの表示 | - |
+| `--help` | 使い方の表示 | - |
 
-`--level <LEVEL>` で指定できる値はモデルによって違うため、CLI は値を検証せずそのまま API に送ります。不正な値のときは API が返したエラーを表示します。
+`--level <LEVEL>` に指定できる値はモデルごとに異なります。そのため CLI は値を検証せず、そのまま API へ送ります。不正な値の場合は API が返したエラーを表示します。
 
-`--style <FILE>` は中身をシステム指示として送り、省略するとシステム指示を送りません。ファイルを読めないときはエラーになります。
+`--style <FILE>` を指定すると、ファイルの中身をシステム指示として送信します。省略時はシステム指示を送りません。ファイルを読めない場合はエラーになります。
 
 ### 再試行とエラー
 
-HTTP ステータスが 429 か 5xx のときは、最大 2 回まで再試行します。待ち時間は、レスポンスに Retry-After ヘッダーがあればその秒数にします。なければ 1 回目は 2 秒、2 回目は 4 秒にします。再試行するたびに、何回目の再試行か、どの HTTP ステータスが返ったかを標準エラー出力に出します。
+HTTP ステータスが 429 か 5xx の場合、最大 2 回まで再試行します。待ち時間は、レスポンスに Retry-After ヘッダーがあればその秒数です。なければ 1 回目は 2 秒、2 回目は 4 秒待ちます。再試行のたびに、何回目の再試行かと返った HTTP ステータスを標準エラー出力へ出します。
 
-429 以外の 4xx、タイムアウト、通信エラーのときは再試行しません。HTTP ステータスが 2xx 以外で終わったときは、最後のステータスコードとレスポンス本文をそのまま標準エラー出力に出します。レスポンスから本文を取り出せないときは、レスポンス本文を標準エラー出力に出します。
+429 以外の 4xx、タイムアウト、通信エラーでは再試行しません。HTTP ステータスが 2xx 以外で終わった場合は、最後のステータスコードとレスポンス本文をそのまま標準エラー出力へ出します。レスポンスから本文を取り出せない場合は、レスポンス本文を標準エラー出力へ出します。
 
 ## 環境変数
 
 | 環境変数 | 説明 | 必須 | 既定値 |
 | --- | --- | --- | --- |
-| `GEMINI_WRITE_GEMINI_API_KEY` | Gemini API のキーです。設定されていないか空のときはエラーになります。 | 必須 | なし |
-| `GEMINI_WRITE_BASE_URL` | API のベース URL です。テストでモックサーバーに向けるために使います。 | 任意 | `https://generativelanguage.googleapis.com` |
+| `GEMINI_WRITE_GEMINI_API_KEY` | Gemini API のキー。未設定か空ならエラー | 必須 | なし |
+| `GEMINI_WRITE_BASE_URL` | API のベース URL。テストでモックサーバーに向ける用途 | 任意 | `https://generativelanguage.googleapis.com` |
 
-API キーの環境変数を GEMINI_API_KEY ではなく `GEMINI_WRITE_GEMINI_API_KEY` にしているのは、ほかのツールの環境変数と競合しないようにするためです。
+API キーの環境変数名を GEMINI_API_KEY でなく `GEMINI_WRITE_GEMINI_API_KEY` にしたのは、ほかのツールの環境変数との競合を避けるためです。
 
 ## 仕組み
 
-SDK は使わず、Gemini API の Interactions API を REST で直接呼びます。送り先は `POST {GEMINI_WRITE_BASE_URL}/v1beta/interactions` です。ヘッダーには `x-goog-api-key` と `Api-Revision: 2026-05-20` を付けます。リクエストボディには model、input、generation_config.thinking_level を入れます。`--style` を指定したときだけ system_instruction も入れます。本文は、レスポンスの steps 配列の最後のステップにあるテキストを取り出してつなげたものです。
+SDK は使わず、Gemini API の Interactions API を REST で直接呼び出します。送り先は `POST {GEMINI_WRITE_BASE_URL}/v1beta/interactions` です。ヘッダーには `x-goog-api-key` と `Api-Revision: 2026-05-20` を付けます。
+
+リクエストボディには model、input、generation_config.thinking_level を入れます。`--style` の指定時のみ system_instruction も入れます。本文は、レスポンスの steps 配列の最後のステップにあるテキストを取り出してつなげたものです。
 
 ## 開発
 
 ### 開発環境の作り方
 
-開発に使うツールと環境変数は mise で管理し、ツールの版は mise.toml で固定しています。Rust も mise で入れます。mise.toml で Rust 1.100.1 を固定し、clippy と rustfmt、リリース用の 5 つのビルドターゲットも mise が入れます。rustup で直接ツールチェーンを入れたり切り替えたりしません。
+開発用のツールと環境変数は mise で管理し、ツールの版は mise.toml で固定しています。Rust も mise で導入し、mise.toml で Rust 1.100.1 を固定しています。clippy と rustfmt、リリース用の 5 つのビルドターゲットも mise が導入します。rustup でのツールチェーンの直接の導入や切り替えはしません。
 
 開発環境を作る手順は次の 2 つです。
 
-1. リポジトリを clone したら `mise install` でツールを入れます。
-2. `hk install --mise` で Git のフックを入れます。
+1. リポジトリを clone したあと、`mise install` でツールを導入します。
+2. `hk install --mise` で Git のフックを導入します。
 
-フックは hk で動き、コミットのたびに cargo fmt、cargo clippy、actionlint、zizmor、taplo、pkl のチェックを走らせます。ワークフローか `.github/workflows/actions.lock` をコミットに含むときは、`gh actions-lock --verify-local` も走ります。gh はグローバルに入れたものを使います。このフックで使うため、gh の拡張機能 gh-actions-lock を次のコマンドで入れておきます。
+フックは hk で動作します。コミットのたびに cargo fmt、cargo clippy、actionlint、zizmor、taplo、pkl をチェックします。ワークフローか `.github/workflows/actions.lock` をコミットに含む場合は、`gh actions-lock --verify-local` も実行します。
+
+gh はグローバルに入れたものを使います。フックで使う gh の拡張機能 gh-actions-lock を、次のコマンドで導入しておきます。
 
 ```sh
 gh extension install github/gh-actions-lock
 ```
 
-よく使うコマンドは mise のタスクにしてあります。
+よく使うコマンドは mise のタスクに登録済みです。
 
 | タスク | 内容 |
 | --- | --- |
-| `mise run test` | cargo test を実行します。 |
-| `mise run lint` | hk check --all を実行します。 |
-| `mise run fix` | hk fix --all を実行します。 |
-| `mise run actions-lock` | gh actions-lock を実行します。 |
-| `mise run release` | リリースを実行します。 |
+| `mise run test` | cargo test の実行 |
+| `mise run lint` | hk check --all の実行 |
+| `mise run fix` | hk fix --all の実行 |
+| `mise run actions-lock` | gh actions-lock の実行 |
+| `mise run release` | リリースの実行 |
 
-テストは本物の API を呼ばず、wiremock のモックサーバーを立てて CLI をサブプロセスとして実行して確かめます。
+テストでは本物の API を呼びません。wiremock のモックサーバーを立て、CLI をサブプロセスとして実行して確認します。
 
 ### API キーの設定
 
-API キーは age で暗号化して mise.toml の `[env]` に置きます。mise の age 機能は実験的な機能なので、mise.toml の `[settings]` に `experimental = true` を入れてあります。mise はコマンドやタスクを実行する前に値を復号します。
+API キーは age で暗号化し、mise.toml の `[env]` に置きます。mise の age 機能は実験的な機能のため、mise.toml の `[settings]` に `experimental = true` を書いています。mise はコマンドやタスクの実行前に値を復号します。
 
-設定手順は次のとおりです。
+設定手順は次の 2 つです。
 
-1. age の鍵を用意します。パスフレーズのない SSH 鍵 `~/.ssh/id_ed25519` があればそれを使えます。新しく作るときは `mise use -g age` のあと `mise exec -- age-keygen -o ~/.config/mise/age.txt` を実行します。
-2. `mise set --age-encrypt --prompt GEMINI_WRITE_GEMINI_API_KEY` を実行して API キーを入力します。入力した値は画面に表示されず、暗号文が mise.toml に書き込まれます。
+1. age の鍵を用意します。パスフレーズのない SSH 鍵 `~/.ssh/id_ed25519` があればそれを使えます。新しく作る場合は `mise use -g age` のあと `mise exec -- age-keygen -o ~/.config/mise/age.txt` を実行します。
+2. `mise set --age-encrypt --prompt GEMINI_WRITE_GEMINI_API_KEY` を実行し、API キーを入力します。入力した値は画面に表示されず、暗号文が mise.toml に書き込まれます。
 
-CI では復号の鍵がないため、ワークフローの env に `MISE_AGE_STRICT: "false"` を設定しています。これにより復号できない値を読み飛ばして残りの環境変数を読み込みます。
+CI には復号の鍵がありません。そのためワークフローの env に `MISE_AGE_STRICT: "false"` を設定しています。これにより、復号できない値を読み飛ばし、残りの環境変数を読み込みます。
 
 ### ワークフローを変えたとき
 
-GitHub Actions のワークフローで使うアクションは、gh actions-lock で `.github/workflows/actions.lock` に固定しています。ワークフローを作ったときや、uses: を追加・変更・削除したときは、`mise run actions-lock` を実行します。更新した `.github/workflows/actions.lock` はワークフローと一緒にコミットします。`.github/workflows/actions.lock` は手で編集しません。
+GitHub Actions のワークフローで使うアクションは、gh actions-lock で `.github/workflows/actions.lock` に固定しています。ワークフローの作成時や、uses: の追加・変更・削除時は `mise run actions-lock` を実行します。更新した `.github/workflows/actions.lock` はワークフローと一緒にコミットします。`.github/workflows/actions.lock` は手で編集しません。
 
-コミット時には pre-commit フックが `gh actions-lock --verify-local` を実行し、`.github/workflows/actions.lock` の記録漏れを確かめます。記録漏れがあるとコミットが失敗するため、`mise run actions-lock` を実行し、更新された `.github/workflows/actions.lock` をコミットに含めて直します。上流でタグが別のコミットに付け替えられたことや、記録したコミットがもう存在しないことはこのチェックでは分からず、CI の actions-lock ジョブが確かめます。なお、このチェックは `mise run lint` では走りません。
+コミット時は、pre-commit フックが `gh actions-lock --verify-local` を実行し、`.github/workflows/actions.lock` の記録漏れを確認します。記録漏れがあるとコミットが失敗します。その場合は `mise run actions-lock` を実行し、更新された `.github/workflows/actions.lock` をコミットに含めます。
 
-CI は main への push で動き、hk check --all と cargo test を実行します。あわせて `.github/workflows/actions.lock` が最新かどうかを確かめます。
+このチェックでは、上流でのタグの別コミットへの付け替えや、記録したコミットの消失は分かりません。これらは CI の actions-lock ジョブが確認します。また、このチェックは `mise run lint` では実行されません。
+
+CI は main への push で動作します。hk check --all と cargo test を実行し、あわせて `.github/workflows/actions.lock` が最新かを確認します。
 
 ### リリースの手順
 
-main ブランチで `mise run release` を実行します。引数で版上げの段階か版番号を渡せ、省略すると patch になります。
+main ブランチで `mise run release` を実行します。引数には版上げの段階か版番号を渡します。省略時は patch です。
 
 ```sh
 mise run release minor
 ```
 
-`mise run release` は cargo-release を実行し、Cargo.toml の version を上げてコミットします。続いて `v0.1.1` のようなタグを打ち、main とタグを push します。
+`mise run release` は cargo-release を実行し、Cargo.toml の version を上げてコミットします。続いて `v0.1.1` のようなタグを作成し、main とタグを push します。
 
-タグの push を受けて、リリース用のワークフローが動きます。ワークフローはまずタグのバージョンと Cargo.toml の version が一致するかを確かめ、違えば失敗します。一致すれば 5 種類のバイナリをビルドしてアーカイブにし、GitHub Releases に添付します。アーカイブの一番上に実行ファイルがあり、README.md と LICENSE も入っています。全アーカイブの SHA-256 を書いた SHA256SUMS も同じリリースに添付し、各アーカイブにビルドの来歴証明を付けます。
+タグの push を受けてリリース用のワークフローが動作します。ワークフローは最初にタグのバージョンと Cargo.toml の version の一致を確認し、不一致なら失敗します。一致した場合は 5 種類のバイナリをビルドしてアーカイブにし、GitHub Releases に添付します。アーカイブの一番上には実行ファイルを置き、README.md と LICENSE も同梱します。全アーカイブの SHA-256 を書いた SHA256SUMS も同じリリースに添付します。各アーカイブにはビルドの来歴証明が付きます。
 
 ## ライセンス
 
-CC0 1.0 Universal です。LICENSE ファイルにあります。
+CC0 1.0 Universal です。LICENSE ファイルに記載しています。

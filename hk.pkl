@@ -21,9 +21,9 @@ hooks {
     fix = false
     stash = "git"
     steps = (linters) {
-      // linters ではなく pre-commit フックだけに入れています。CI のランナーには
-      // gh-actions-lock が入っていないため、linters に入れると CI の hk check --all
-      // が失敗します。CI では ci.yml の actions-lock ジョブが actions.lock を確かめています。
+      // このステップは linters ではなく pre-commit フックだけに置いています。
+      // CI のランナーに gh-actions-lock が入っていないため、linters に入れると CI の hk check --all が失敗します。
+      // CI では代わりに、ci.yml の actions-lock ジョブが actions.lock を確認します。
       ["actions_lock"] = new Step {
         glob =
           List(

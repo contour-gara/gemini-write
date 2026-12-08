@@ -42,10 +42,10 @@ impl fmt::Display for Retry {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "HTTP ステータス {} が返ったため、{} 秒後に再試行します。再試行 {} 回目、最大 {MAX_RETRIES} 回です。",
-            self.status,
-            self.delay.as_secs(),
-            self.attempt
+            "HTTP ステータス {status} が返ったため、{delay} 秒後に再試行します。{MAX_RETRIES} 回中 {attempt} 回目です。",
+            status = self.status,
+            delay = self.delay.as_secs(),
+            attempt = self.attempt
         )
     }
 }
@@ -63,12 +63,12 @@ impl fmt::Display for Error {
         match self {
             Error::Status { status, body } => write!(
                 f,
-                "Gemini API がエラーを返しました。ステータスコードは {status} です。\n{body}"
+                "Gemini API がステータスコード {status} でエラーを返しました。\n{body}"
             ),
             Error::Timeout(timeout) => write!(
                 f,
-                "{} 秒待っても応答がありませんでした。--timeout で待ち時間を延ばせます。",
-                timeout.as_secs()
+                "{secs} 秒待っても応答がありませんでした。--timeout で待ち時間を延長できます。",
+                secs = timeout.as_secs()
             ),
             Error::Connection(reason) => {
                 write!(f, "Gemini API に接続できませんでした: {reason}。")

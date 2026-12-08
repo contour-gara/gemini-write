@@ -15,23 +15,23 @@ const BASE_URL_ENV: &str = "GEMINI_WRITE_BASE_URL";
 #[derive(Parser)]
 #[command(
     version,
-    about = "標準入力から指示を受け取り、Gemini API で文章を生成して本文だけを標準出力に出す"
+    about = "標準入力から受け取った指示で Gemini API に文章を生成させ、本文だけを標準出力へ出す"
 )]
 struct Cli {
-    #[arg(long, default_value = DEFAULT_MODEL, help = "使用するモデル名")]
+    #[arg(long, default_value = DEFAULT_MODEL, help = "使うモデルの名前")]
     model: String,
 
     #[arg(
         long,
         default_value = DEFAULT_LEVEL,
-        help = "思考レベル。指定できる値はモデルによって異なり、CLI は検証せずそのまま API に送る"
+        help = "思考レベルで、モデルごとに指定できる値が異なり、値は検証せずそのまま API へ渡す"
     )]
     level: String,
 
     #[arg(
         long,
         value_name = "FILE",
-        help = "文体ルールを書いたファイルのパス。中身をシステム指示として送り、省略時は送らない"
+        help = "システム指示として送る文体ルールファイルのパスで、省略時はシステム指示を送らない"
     )]
     style: Option<PathBuf>,
 
@@ -61,9 +61,7 @@ fn main() -> ExitCode {
 
 fn run(cli: &Cli, api_key: Option<&str>, base_url: &str) -> Result<(), String> {
     let api_key = api_key.ok_or_else(|| {
-        format!(
-            "環境変数 {API_KEY_ENV} が設定されていません。Gemini API のキーを設定してください。"
-        )
+        format!("環境変数 {API_KEY_ENV} が未設定か空です。Gemini API のキーを設定してください。")
     })?;
     let style = cli.style.as_deref().map(read_style).transpose()?;
     let input = read_input()?;
@@ -102,8 +100,8 @@ fn base_url(configured: Option<String>) -> String {
 fn read_style(path: &Path) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|err| {
         format!(
-            "文体ルールファイル {} を読み込めませんでした: {err}。",
-            path.display()
+            "文体ルールのファイル {path} を読めませんでした: {err}。",
+            path = path.display()
         )
     })
 }
@@ -112,9 +110,9 @@ fn read_input() -> Result<String, String> {
     let mut input = String::new();
     std::io::stdin()
         .read_to_string(&mut input)
-        .map_err(|err| format!("標準入力を読み込めませんでした: {err}。"))?;
+        .map_err(|err| format!("標準入力を読めませんでした: {err}。"))?;
     if input.trim().is_empty() {
-        return Err("標準入力が空でした。標準入力から指示を渡してください。".to_string());
+        return Err("標準入力が空か空白だけです。標準入力から指示を渡してください。".to_string());
     }
     Ok(input)
 }
