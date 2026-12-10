@@ -21,6 +21,9 @@ targets = [
 [tool_config]
 locked = true
 
+[hooks]
+postinstall = "{% if env.CI is defined %}exit 0{% else %}hk install --mise{% endif %}"
+
 [env]
 HK_MISE = "1"
 GEMINI_WRITE_GEMINI_API_KEY = ""

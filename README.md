@@ -84,10 +84,9 @@ SDK は使わず、Gemini API の Interactions API を REST で直接呼び出�
 
 開発用のツールと環境変数は mise で管理し、ツールの版は mise.toml で固定しています。Rust も mise で導入し、mise.toml で Rust 1.100.1 を固定しています。clippy と rustfmt、リリース用の 5 つのビルドターゲットも mise が導入します。rustup でのツールチェーンの直接の導入や切り替えはしません。
 
-開発環境を作る手順は次の 2 つです。
+リポジトリを clone したあと、`mise install` を実行すると開発環境が整います。ツールが導入されたあと、mise.toml の `[hooks]` にある `postinstall` によって `hk install --mise` が自動で実行され、Git のフックも入ります。`postinstall` は導入するツールが無いときも動くため、ツールを導入済みの人も `mise install` を実行すればフックが入ります。
 
-1. リポジトリを clone したあと、`mise install` でツールを導入します。
-2. `hk install --mise` で Git のフックを導入します。
+環境変数 `CI` があるときは `hk install --mise` を実行しません。CI ではフックが要らないためです。GitHub Actions は `CI` を自動で設定します。
 
 フックは hk で動作します。コミットのたびに cargo fmt、cargo clippy、actionlint、zizmor、taplo、pkl をチェックします。あわせて `mise lock --check` で mise.lock も確認します。ワークフローか `.github/workflows/actions.lock` をコミットに含む場合は、`gh actions-lock --verify-local` も実行します。
 
