@@ -110,14 +110,16 @@ gh extension install github/gh-actions-lock
 
 ### API キーの設定
 
-API キーは age で暗号化し、mise.toml の `[env]` に置きます。mise の age 機能は実験的な機能のため、mise.toml の `[settings]` に `experimental = true` を書いています。mise はコマンドやタスクの実行前に値を復号します。
+API キーは mise.local.toml の `[env]` に `GEMINI_WRITE_GEMINI_API_KEY` として書きます。
 
-設定手順は次の 2 つです。
+```toml
+[env]
+GEMINI_WRITE_GEMINI_API_KEY = "<API キー>"
+```
 
-1. age の鍵を用意します。パスフレーズのない SSH 鍵 `~/.ssh/id_ed25519` があればそれを使えます。新しく作る場合は `mise use -g age` のあと `mise exec -- age-keygen -o ~/.config/mise/age.txt` を実行します。
-2. `mise set --age-encrypt --prompt GEMINI_WRITE_GEMINI_API_KEY` を実行し、API キーを入力します。入力した値は画面に表示されず、暗号文が mise.toml に書き込まれます。
+mise は mise.local.toml を自動で読み込み、コマンドやタスクの実行時に環境変数を設定します。mise.local.toml は .gitignore に入っているため、コミットされません。
 
-CI には復号の鍵がありません。そのためワークフローの env に `MISE_AGE_STRICT: "false"` を設定しています。これにより、復号できない値を読み飛ばし、残りの環境変数を読み込みます。
+CI では API キーの設定は不要です。テストは本物の API を呼ばないためです。
 
 ### ツールの版を変えたとき
 
