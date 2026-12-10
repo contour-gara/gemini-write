@@ -18,6 +18,9 @@ targets = [
   "x86_64-pc-windows-msvc",
 ]
 
+[tool_config]
+locked = true
+
 [env]
 HK_MISE = "1"
 GEMINI_WRITE_GEMINI_API_KEY = ""

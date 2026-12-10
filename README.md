@@ -89,7 +89,7 @@ SDK は使わず、Gemini API の Interactions API を REST で直接呼び出�
 1. リポジトリを clone したあと、`mise install` でツールを導入します。
 2. `hk install --mise` で Git のフックを導入します。
 
-フックは hk で動作します。コミットのたびに cargo fmt、cargo clippy、actionlint、zizmor、taplo、pkl をチェックします。ワークフローか `.github/workflows/actions.lock` をコミットに含む場合は、`gh actions-lock --verify-local` も実行します。
+フックは hk で動作します。コミットのたびに cargo fmt、cargo clippy、actionlint、zizmor、taplo、pkl をチェックします。あわせて `mise lock --check` で mise.lock も確認します。ワークフローか `.github/workflows/actions.lock` をコミットに含む場合は、`gh actions-lock --verify-local` も実行します。
 
 gh はグローバルに入れたものを使います。フックで使う gh の拡張機能 gh-actions-lock を、次のコマンドで導入しておきます。
 
@@ -120,6 +120,22 @@ API キーは age で暗号化し、mise.toml の `[env]` に置きます。mise
 
 CI には復号の鍵がありません。そのためワークフローの env に `MISE_AGE_STRICT: "false"` を設定しています。これにより、復号できない値を読み飛ばし、残りの環境変数を読み込みます。
 
+### ツールの版を変えたとき
+
+ツールの版を変えるときは、mise.toml と mise.lock を一緒に更新してコミットします。mise.toml を書き換えてから `mise install` を実行したり、`mise use` を実行したりすると失敗します。次の手順で更新してください。
+
+1. `mise lock taplo@0.10.0` のように `mise lock <ツール名>@<版>` を実行し、mise.toml の版と mise.lock を更新します。
+2. `mise install` を実行してツールを導入します。
+3. mise.toml と mise.lock を一緒にコミットします。
+
+mise.lock だけを作り直すときは `mise lock` を実行します。mise.lock は手で編集しないでください。
+
+リポジトリ直下の mise.lock は `mise lock` で生成します。mise.toml に記載した各ツールの版、ダウンロード URL、チェックサムを記録します。対象プラットフォームは linux-x64、linux-arm64、macos-arm64、windows-x64 です。hk と pkl が macos-x64 向けのバイナリを配布していないため、macos-x64 は対象外です。Rust は rustup で導入するため、mise.lock には版だけを記録し、URL とチェックサムは記録しません。
+
+mise.toml と mise.lock の整合性は、hk のステップ `mise_lock` が `mise lock --check` で確認します。この確認はネットワークに接続せずに動作し、内容が食い違うと失敗します。pre-commit フック、`mise run lint`、CI の hk check --all で実行されます。確認に失敗したときは、`mise lock` か `mise run fix` を実行し、更新された mise.lock をコミットに含めてください。
+
+mise.toml には `[tool_config]` の `locked = true` を設定しています。これにより、mise.toml に書いたツールは mise.lock に記録した版と URL からだけ導入され、記録の無い版は導入で失敗します。この設定は手元、CI、リリース用のワークフローのすべてで効きます。対象は mise.toml に書いたツールだけで、グローバルの mise の設定にあるツールには効きません。`[tool_config]` は mise 2026.8.6 以降で使えます。
+
 ### ワークフローを変えたとき
 
 GitHub Actions のワークフローで使うアクションは、gh actions-lock で `.github/workflows/actions.lock` に固定しています。ワークフローの作成時や、uses: の追加・変更・削除時は `mise run actions-lock` を実行します。更新した `.github/workflows/actions.lock` はワークフローと一緒にコミットします。`.github/workflows/actions.lock` は手で編集しません。
@@ -128,7 +144,7 @@ GitHub Actions のワークフローで使うアクションは、gh actions-loc
 
 このチェックでは、上流でのタグの別コミットへの付け替えや、記録したコミットの消失は分かりません。これらは CI の actions-lock ジョブが確認します。また、このチェックは `mise run lint` では実行されません。
 
-CI は main への push で動作します。hk check --all と cargo test を実行し、あわせて `.github/workflows/actions.lock` が最新かを確認します。
+CI は main への push で動作します。ツールの導入は mise.toml の `[tool_config]` の設定によって、CI でも mise.lock に記録した URL とチェックサムに従います。hk check --all と cargo test を実行し、あわせて `.github/workflows/actions.lock` が最新かを確認します。
 
 ### リリースの手順
 
