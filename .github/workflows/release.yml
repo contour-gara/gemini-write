@@ -23,12 +23,11 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5.7.1
         with:
-          install_args: git-cliff rust
+          install_args: git-cliff
           cache: false
       - name: Check version matches tag
         run: |
-          set -o pipefail
-          version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
+          version="$(yq '.package.version' Cargo.toml)"
           if [ "$version" != "${GITHUB_REF_NAME#v}" ]; then
             echo "Cargo.toml の version $version とタグ $GITHUB_REF_NAME が一致しません。両方を揃えてください。" >&2
             exit 1
