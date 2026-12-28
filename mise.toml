@@ -26,4 +26,8 @@ actions-lock = "gh-actions-lock"
 [tasks.release]
 raw = true
 usage = 'arg "[level]" help="cargo release に渡す版上げの段階か版番号" default="patch"'
-run = "cargo release ${usage_level?} --execute"
+run = [
+  "hk check --all",
+  "cargo test --locked",
+  "cargo release ${usage_level?} --execute",
+]
