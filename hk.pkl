@@ -6,7 +6,7 @@ local linters = new Mapping<String, Step> {
   ["cargo_fmt"] = Builtins.cargo_fmt
   ["cargo_clippy"] = (Builtins.cargo_clippy) {
     check =
-      "cargo clippy --manifest-path {{workspace_indicator}} --all-targets --quiet -- -D warnings"
+      "cargo clippy --manifest-path {{workspace_indicator}} --all-targets --locked --quiet -- -D warnings"
   }
   ["arbitre"] = Builtins.arbitre
   ["gh_actions_lock"] = Builtins.gh_actions_lock
