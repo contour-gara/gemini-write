@@ -1,6 +1,6 @@
-amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Config.pkl"
 
-import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Builtins.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Builtins.pkl"
 
 local linters = new Mapping<String, Step> {
   ["cargo_fmt"] = Builtins.cargo_fmt
@@ -8,8 +8,8 @@ local linters = new Mapping<String, Step> {
     check =
       "cargo clippy --manifest-path {{workspace_indicator}} --all-targets --quiet -- -D warnings"
   }
-  ["actionlint"] = Builtins.actionlint
-  ["zizmor"] = Builtins.zizmor
+  ["arbitre"] = Builtins.arbitre
+  ["gh_actions_lock"] = Builtins.gh_actions_lock
   ["taplo"] = Builtins.taplo
   ["taplo_format"] = Builtins.taplo_format
   ["pkl"] = Builtins.pkl
@@ -25,20 +25,7 @@ hooks {
   ["pre-commit"] {
     fix = false
     stash = "git"
-    steps = (linters) {
-      // このステップは linters ではなく pre-commit フックだけに置いています。
-      // CI のランナーに gh-actions-lock が入っていないため、linters に入れると CI の hk check --all が失敗します。
-      // CI では代わりに、ci.yml の actions-lock ジョブが actions.lock を確認します。
-      ["actions_lock"] = new Step {
-        glob =
-          List(
-            ".github/workflows/*.yml",
-            ".github/workflows/*.yaml",
-            ".github/workflows/actions.lock",
-          )
-        check = "gh actions-lock --verify-local"
-      }
-    }
+    steps = linters
   }
   ["check"] {
     steps = linters

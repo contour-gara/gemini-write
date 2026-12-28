@@ -58,12 +58,6 @@ API キーの環境変数名を `GEMINI_WRITE_GEMINI_API_KEY` にしたのは、
 
 リポジトリを clone したあと、`mise install` を実行します。Rust を含む開発用のツールと、hk による Git のフックが入ります。
 
-gh はグローバルに入れたものを使います。フックで使う gh の拡張機能 gh-actions-lock は、次のコマンドで自分で入れます。
-
-```sh
-gh extension install github/gh-actions-lock
-```
-
 開発用のタスクは `mise tasks` で一覧できます。
 
 ### API キー

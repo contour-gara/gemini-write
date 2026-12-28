@@ -1,11 +1,11 @@
 [tools]
-actionlint = "1.7.12"
+arbitre = "3.2.0"
 cargo-release = "1.1.7"
-hk = { version = "2.15.0", postinstall = { run = "hk install --mise", when = "always" } }
+gh-actions-lock = "0.5.1"
+hk = { version = "2.19.0", postinstall = { run = "hk install --mise", when = "always" } }
 pkl = "0.33.1"
 shellcheck = "0.12.0"
 taplo = "0.10.0"
-zizmor = "1.33.1"
 
 [tools.rust]
 version = "1.100.1"
@@ -28,7 +28,7 @@ GEMINI_WRITE_GEMINI_API_KEY = ""
 test = "cargo test"
 lint = "hk check --all"
 fix = "hk fix --all"
-actions-lock = "gh actions-lock"
+actions-lock = "gh-actions-lock"
 
 [tasks.release]
 raw = true

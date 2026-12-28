@@ -4,11 +4,16 @@ on:
   push:
     tags: ['v*']
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions: {}
 
 jobs:
   create-release:
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
@@ -21,6 +26,7 @@ jobs:
           cache: false
       - name: Check version matches tag
         run: |
+          set -o pipefail
           version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
           if [ "$version" != "${GITHUB_REF_NAME#v}" ]; then
             echo "Cargo.toml の version $version とタグ $GITHUB_REF_NAME が一致しません。両方を揃えてください。" >&2
@@ -46,6 +52,7 @@ jobs:
           - target: x86_64-pc-windows-msvc
             os: windows-2025-vs2026
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
@@ -73,6 +80,7 @@ jobs:
   checksums:
     needs: upload
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     permissions:
       contents: write
       id-token: write

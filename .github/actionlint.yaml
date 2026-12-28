@@ -1,6 +1,0 @@
-# 未知のラベルによるエラーを止めるため、ubuntu-26.04 と ubuntu-26.04-arm を self-hosted-runner に書いています。
-# これらは GitHub ホストのランナーですが、actionlint 1.7.12 がこれらのラベルをまだ知らないためエラーになります。
-self-hosted-runner:
-  labels:
-    - ubuntu-26.04
-    - ubuntu-26.04-arm
