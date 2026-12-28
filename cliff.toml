@@ -1,0 +1,24 @@
+[changelog]
+body = """
+## [{{ version | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+
+{% if commits %}\
+### 変更
+
+{% for commit in commits %}\
+- {{ commit.message | split(pat="\n") | first | trim }} ({{ commit.id | truncate(length=7, end="") }})
+{% endfor %}\
+{% else %}\
+この版には、CLI の動作に関わる変更はありません。
+{% endif %}\
+"""
+
+[git]
+conventional_commits = false
+filter_unconventional = false
+# src、Cargo.toml、Cargo.lock を変更したコミットだけを載せる。
+# リリースページは CLI の利用者が読むため、CI や開発用ツールの変更は載せない。
+include_paths = ["src/**", "Cargo.toml", "Cargo.lock"]
+# cargo release が作る「chore: Release」で始まるコミットを除外する。
+# Cargo.toml の版番号を変えるため、除外しないと載ってしまう。
+commit_parsers = [{ message = "^chore: Release", skip = true }]

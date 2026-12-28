@@ -19,10 +19,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: jdx/mise-action@v5.7.1
         with:
-          install_args: rust
+          install_args: git-cliff rust
           cache: false
       - name: Check version matches tag
         run: |
@@ -32,8 +33,11 @@ jobs:
             echo "Cargo.toml の version $version とタグ $GITHUB_REF_NAME が一致しません。両方を揃えてください。" >&2
             exit 1
           fi
+      - name: Generate release notes
+        run: git-cliff --current --tag "$GITHUB_REF_NAME" --output CHANGELOG.md
       - uses: taiki-e/create-gh-release-action@v1.12.0
         with:
+          changelog: CHANGELOG.md
           token: ${{ secrets.GITHUB_TOKEN }}
 
   upload:
