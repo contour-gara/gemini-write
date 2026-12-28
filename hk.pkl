@@ -1,6 +1,6 @@
-amends "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Config.pkl"
+amends "hk:/Config.pkl"
 
-import "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Builtins.pkl"
+import "hk:/Builtins.pkl"
 
 local linters = new Mapping<String, Step> {
   ["cargo_fmt"] = Builtins.cargo_fmt
@@ -12,8 +12,6 @@ local linters = new Mapping<String, Step> {
   ["gh_actions_lock"] = Builtins.gh_actions_lock
   ["taplo"] = Builtins.taplo
   ["taplo_format"] = Builtins.taplo_format
-  ["pkl"] = Builtins.pkl
-  ["pkl_format"] = Builtins.pkl_format
   ["mise_lock"] = new Step {
     glob = List("mise.toml", "mise.lock")
     check = "mise lock --check"

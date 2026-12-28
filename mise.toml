@@ -3,7 +3,6 @@ arbitre = "3.2.0"
 cargo-release = "1.1.7"
 gh-actions-lock = "0.5.1"
 hk = { version = "2.19.0", postinstall = { run = "hk install --mise", when = "always" } }
-pkl = "0.33.1"
 shellcheck = "0.12.0"
 taplo = "0.10.0"
 
