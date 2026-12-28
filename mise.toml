@@ -1,7 +1,7 @@
 [tools]
 actionlint = "1.7.12"
 cargo-release = "1.1.7"
-hk = "2.15.0"
+hk = { version = "2.15.0", postinstall = { run = "hk install --mise", when = "always" } }
 pkl = "0.33.1"
 shellcheck = "0.12.0"
 taplo = "0.10.0"
@@ -21,11 +21,7 @@ targets = [
 [tool_config]
 locked = true
 
-[hooks]
-postinstall = "{% if env.CI is defined %}exit 0{% else %}hk install --mise{% endif %}"
-
 [env]
-HK_MISE = "1"
 GEMINI_WRITE_GEMINI_API_KEY = ""
 
 [tasks]
