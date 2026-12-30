@@ -217,6 +217,15 @@ fn 内蔵の文体ルールと_guide_は同じ語句で出力の形と依頼文�
     }
 }
 
+#[test]
+fn 内蔵の文体ルールは語句のバッククォートも残すよう求めている() {
+    assert!(
+        DEFAULT_STYLE
+            .lines()
+            .any(|line| line.contains("「そのまま使う語句」") && line.contains("バッククォート"))
+    );
+}
+
 #[tokio::test]
 async fn require_の語句がすべて本文にあれば成功する() {
     run_with_require("ABC-123 を cargo test で確かめる", "ABC-123\ncargo test\n")
