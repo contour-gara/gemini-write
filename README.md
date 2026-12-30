@@ -3,7 +3,7 @@
 > Gemini API で日本語の文章を生成する CLI
 
 ```sh
-gemini-write [--model <MODEL>] [--level <LEVEL>] [--style <FILE>] [--timeout <SECONDS>] < 指示.txt > 出力.md
+gemini-write [--model <MODEL>] [--level <LEVEL>] [--style <FILE> | --no-style] [--timeout <SECONDS>] < 指示.txt > 出力.md
 ```
 
 Claude Code から呼び出し、日本語の文章の生成を Gemini のモデルに任せるために作った Rust 製の CLI です。標準入力から指示を受け取り、生成された本文だけを標準出力へ出します。既定のモデルは `gemini-4-neon` で、`--model` で別のモデルに切り替えられます。
@@ -22,6 +22,8 @@ mise use -g github:contour-gara/gemini-write
 
 指示は標準入力から渡します。標準入力が空ならエラーになります。生成が終わると本文だけを標準出力へ出し、本文が改行で終わらなければ末尾に改行を 1 つ足します。
 
+`--style` を省略すると、日本語の文章向けの内蔵の文体ルールをシステム指示として送ります。自分のルールを使うときは `--style`、ルールを送らないときは `--no-style` を指定します。内蔵の文体ルールでは、依頼文の素材が足りず本文が成り立たないときに、本文の後へ `=== 確認したい点 ===` の行と足りない情報の箇条書きが付くことがあります。
+
 エラー、再試行のメッセージ、使用トークン数は標準エラー出力へ出します。終了コードは、成功で 0、失敗で 1、オプションの書き方の誤りで 2 です。生成が途中で切れるなどして、応答の `status` が `completed` 以外だった場合も失敗として扱い、本文は標準出力へ出しません。
 
 リクエストには `store: false` を付けて送ります。これにより無くなるのは、あとから見返したり会話を続けたりするためのやり取りの保存です。[Google の規約](https://aistudio.google.com/docs/usage-policies)ではこれとは別に、禁止された使い方を検出するため、依頼文と出力を 55 日間保持するとしています。`store: false` を付けるとこの保持も無くなるという記載は、規約にはありません。
@@ -36,8 +38,9 @@ gemini-write --model gemini-4-hydrogen --level high --style style.md < 指示.tx
 | --- | --- | --- |
 | `--model <MODEL>` | 使うモデルの名前 | `gemini-4-neon` |
 | `--level <LEVEL>` | 思考レベル。指定できる値はモデルごとに違い、CLI は検証せずに API へ送る | `low` |
-| `--style <FILE>` | 文体ルールを書いたファイルのパス。中身をシステム指示として送る | なし |
-| `--timeout <SECONDS>` | 1 回のリクエストのタイムアウト秒数 | `600` |
+| `--style <FILE>` | 文体ルールを書いたファイルのパス。内蔵の文体ルールの代わりに、中身だけをシステム指示として送る | 内蔵の文体ルール |
+| `--no-style` | `--style` とは同時に指定できず、文体ルールを送らずに生成する | - |
+| `--timeout <SECONDS>` | 1 回のリクエストのタイムアウト秒数。Retry-After で待つ秒数の上限も兼ねる | `180` |
 | `--version` | バージョンの表示 | - |
 | `--help` | 使い方の表示 | - |
 

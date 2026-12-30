@@ -1,5 +1,6 @@
 use assert_cmd::assert::Assert;
 use assert_cmd::cargo::cargo_bin_cmd;
+use gemini_write::DEFAULT_STYLE;
 use predicates::prelude::*;
 use serde_json::{Value, json};
 use wiremock::matchers::{body_json, header, method, path};
@@ -68,7 +69,7 @@ async fn 最後のステップの本文を標準出力に出して成功する()
 }
 
 #[tokio::test]
-async fn ヘッダーと既定のモデル_思考レベルと指示を送る() {
+async fn ヘッダーと既定のモデル_思考レベル_文体ルールと指示を送る() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path("/v1beta/interactions"))
@@ -77,6 +78,7 @@ async fn ヘッダーと既定のモデル_思考レベルと指示を送る() {
         .and(header("content-type", "application/json"))
         .and(body_json(json!({
             "model": "gemini-4-neon",
+            "system_instruction": DEFAULT_STYLE,
             "input": "指示",
             "generation_config": { "thinking_level": "low" },
             "store": false
@@ -96,6 +98,7 @@ async fn モデルと思考レベルを指定するとその値を送る() {
         .and(path("/v1beta/interactions"))
         .and(body_json(json!({
             "model": "gemini-4-hydrogen",
+            "system_instruction": DEFAULT_STYLE,
             "input": "指示",
             "generation_config": { "thinking_level": "xhigh" },
             "store": false
@@ -142,6 +145,47 @@ async fn 文体ルールのファイルの中身をシステム指示として�
     .await
     .success()
     .stdout("本文\n");
+}
+
+#[tokio::test]
+async fn no_style_を指定するとシステム指示を送らない() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1beta/interactions"))
+        .and(body_json(json!({
+            "model": "gemini-4-neon",
+            "input": "指示",
+            "generation_config": { "thinking_level": "low" },
+            "store": false
+        })))
+        .respond_with(respond_text("本文"))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    run(&server, &["--no-style"], "指示")
+        .await
+        .success()
+        .stdout("本文\n");
+}
+
+#[tokio::test]
+async fn style_と_no_style_を同時に指定するとオプションの誤りにする() {
+    run_with_env(
+        Some(TEST_API_KEY),
+        "http://127.0.0.1:9",
+        &["--style", "style.md", "--no-style"],
+        "指示",
+    )
+    .await
+    .code(2)
+    .stdout("")
+    .stderr(predicate::str::contains("--no-style"));
+}
+
+#[test]
+fn 内蔵の文体ルールは足りない情報の前に置く行を決めている() {
+    assert!(DEFAULT_STYLE.contains("「=== 確認したい点 ===」という行"));
 }
 
 #[tokio::test]
@@ -561,9 +605,11 @@ async fn help_にオプションの説明と既定値を表示する() {
         "--level <LEVEL>",
         "思考レベルで、モデルごとに指定できる値が異なり、値は検証せずそのまま API へ渡す [default: low]",
         "--style <FILE>",
-        "システム指示として送る文体ルールファイルのパスで、省略時はシステム指示を送らない",
+        "システム指示として送る文体ルールファイルのパスで、省略時は内蔵の文体ルールを送る",
+        "--no-style",
+        "--style と同時に指定できず、文体ルールを送らずに生成する",
         "--timeout <SECONDS>",
-        "1 回のリクエストのタイムアウト秒数 [default: 600]",
+        "1 回のリクエストのタイムアウト秒数で、Retry-After で待つ秒数の上限も兼ねる [default: 180]",
     ] {
         assert!(stdout.contains(expected), "{stdout}");
     }

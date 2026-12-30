@@ -8,7 +8,8 @@ pub const API_VERSION: &str = "v1beta";
 pub const API_REVISION: &str = "2026-05-20";
 pub const DEFAULT_MODEL: &str = "gemini-4-neon";
 pub const DEFAULT_LEVEL: &str = "low";
-pub const DEFAULT_TIMEOUT_SECS: u64 = 600;
+pub const DEFAULT_STYLE: &str = include_str!("style.md");
+pub const DEFAULT_TIMEOUT_SECS: u64 = 180;
 pub const RETRY_DELAYS: [Duration; 2] = [Duration::from_secs(2), Duration::from_secs(4)];
 pub const MAX_RETRIES: usize = RETRY_DELAYS.len();
 

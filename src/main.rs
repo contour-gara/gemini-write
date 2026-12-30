@@ -6,7 +6,8 @@ use std::time::Duration;
 use clap::Parser;
 
 use gemini_write::{
-    Api, DEFAULT_BASE_URL, DEFAULT_LEVEL, DEFAULT_MODEL, DEFAULT_TIMEOUT_SECS, Prompt,
+    Api, DEFAULT_BASE_URL, DEFAULT_LEVEL, DEFAULT_MODEL, DEFAULT_STYLE, DEFAULT_TIMEOUT_SECS,
+    Prompt,
 };
 
 const API_KEY_ENV: &str = "GEMINI_WRITE_GEMINI_API_KEY";
@@ -31,15 +32,22 @@ struct Cli {
     #[arg(
         long,
         value_name = "FILE",
-        help = "システム指示として送る文体ルールファイルのパスで、省略時はシステム指示を送らない"
+        help = "システム指示として送る文体ルールファイルのパスで、省略時は内蔵の文体ルールを送る"
     )]
     style: Option<PathBuf>,
 
     #[arg(
         long,
+        conflicts_with = "style",
+        help = "--style と同時に指定できず、文体ルールを送らずに生成する"
+    )]
+    no_style: bool,
+
+    #[arg(
+        long,
         value_name = "SECONDS",
         default_value_t = DEFAULT_TIMEOUT_SECS,
-        help = "1 回のリクエストのタイムアウト秒数"
+        help = "1 回のリクエストのタイムアウト秒数で、Retry-After で待つ秒数の上限も兼ねる"
     )]
     timeout: u64,
 }
@@ -73,7 +81,7 @@ fn run(cli: &Cli, api_key: Option<&str>, base_url: &str) -> Result<(), String> {
     let prompt = Prompt {
         model: &cli.model,
         level: &cli.level,
-        system_instruction: style.as_deref(),
+        system_instruction: (!cli.no_style).then(|| style.as_deref().unwrap_or(DEFAULT_STYLE)),
         input: &input,
     };
     let generated = gemini_write::generate(&api, &prompt, |retry| {
