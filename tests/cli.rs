@@ -348,6 +348,30 @@ async fn _429_なら再試行し_何回目の再試行かと理由を標準エ�
 }
 
 #[tokio::test]
+async fn retry_after_が_timeout_より長ければ待たずにエラーにする() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(
+            ResponseTemplate::new(429)
+                .insert_header("Retry-After", "2")
+                .set_body_string("quota exceeded"),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    run(&server, &["--timeout", "1"], "指示")
+        .await
+        .code(1)
+        .stdout("")
+        .stderr(
+            "gemini-write: Gemini API が HTTP ステータス 429 を返し、\
+             Retry-After ヘッダーで 2 秒の待機を指定しました。\
+             --timeout の 1 秒より長いため、待たずに終了します。\nquota exceeded\n",
+        );
+}
+
+#[tokio::test]
 async fn タイムアウトしたら再試行せずにタイムアウトしたことを伝える() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))

@@ -52,11 +52,25 @@ impl fmt::Display for Retry {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {
-    Status { status: u16, body: String },
+    Status {
+        status: u16,
+        body: String,
+    },
+    RetryAfterTooLong {
+        status: u16,
+        retry_after: Duration,
+        timeout: Duration,
+        body: String,
+    },
     Timeout(Duration),
     Connection(String),
-    NotCompleted { status: String, body: String },
-    NoText { body: String },
+    NotCompleted {
+        status: String,
+        body: String,
+    },
+    NoText {
+        body: String,
+    },
 }
 
 impl fmt::Display for Error {
@@ -65,6 +79,17 @@ impl fmt::Display for Error {
             Error::Status { status, body } => write!(
                 f,
                 "Gemini API がステータスコード {status} でエラーを返しました。\n{body}"
+            ),
+            Error::RetryAfterTooLong {
+                status,
+                retry_after,
+                timeout,
+                body,
+            } => write!(
+                f,
+                "Gemini API が HTTP ステータス {status} を返し、Retry-After ヘッダーで {retry_after} 秒の待機を指定しました。--timeout の {timeout} 秒より長いため、待たずに終了します。\n{body}",
+                retry_after = retry_after.as_secs(),
+                timeout = timeout.as_secs()
             ),
             Error::Timeout(timeout) => write!(
                 f,
@@ -104,10 +129,22 @@ pub fn generate(
         if is_retryable(reply.status)
             && let Some((index, default_delay)) = delays.next()
         {
+            let delay = match reply.retry_after {
+                Some(retry_after) if retry_after > api.timeout => {
+                    return Err(Error::RetryAfterTooLong {
+                        status: reply.status.as_u16(),
+                        retry_after,
+                        timeout: api.timeout,
+                        body: reply.body,
+                    });
+                }
+                Some(retry_after) => retry_after,
+                None => *default_delay,
+            };
             on_retry(&Retry {
                 attempt: index + 1,
                 status: reply.status.as_u16(),
-                delay: reply.retry_after.unwrap_or(*default_delay),
+                delay,
             });
             continue;
         }
