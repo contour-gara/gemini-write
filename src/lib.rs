@@ -55,6 +55,7 @@ pub enum Error {
     Status { status: u16, body: String },
     Timeout(Duration),
     Connection(String),
+    NotCompleted { status: String, body: String },
     NoText { body: String },
 }
 
@@ -73,6 +74,10 @@ impl fmt::Display for Error {
             Error::Connection(reason) => {
                 write!(f, "Gemini API に接続できませんでした: {reason}。")
             }
+            Error::NotCompleted { status, body } => write!(
+                f,
+                "Gemini API の生成が正常に終わりませんでした。応答の status が {status} だったため、本文は標準出力に出していません。\n{body}"
+            ),
             Error::NoText { body } => {
                 write!(f, "レスポンスから本文を取り出せませんでした。\n{body}")
             }
@@ -172,14 +177,20 @@ fn request_body(prompt: &Prompt) -> Value {
 }
 
 fn parse_response(body: String) -> Result<Generated, Error> {
-    let generated = serde_json::from_str::<Value>(&body)
-        .ok()
-        .and_then(|response| {
-            Some(Generated {
-                text: extract_text(&response)?,
-                usage: summarize_usage(&response["usage"]),
-            })
-        });
+    let response: Value = serde_json::from_str(&body).unwrap_or_default();
+    let generated = match response["status"].as_str() {
+        Some("completed") => extract_text(&response).map(|text| Generated {
+            text,
+            usage: summarize_usage(&response["usage"]),
+        }),
+        Some(status) => {
+            return Err(Error::NotCompleted {
+                status: status.to_string(),
+                body,
+            });
+        }
+        None => None,
+    };
     generated.ok_or(Error::NoText { body })
 }
 

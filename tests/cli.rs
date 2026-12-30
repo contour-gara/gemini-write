@@ -426,9 +426,55 @@ async fn 最後のステップにテキストのブロックがなければレ�
 }
 
 #[tokio::test]
+async fn status_が_completed_以外なら本文を標準出力に出さずエラーにする() {
+    for response in [
+        json!({ "id": "v1_test", "status": "incomplete", "steps": [model_output("途中で切れた本文")] }),
+        json!({ "id": "v1_test", "status": "failed", "steps": [model_output("途中で切れた本文")] }),
+        json!({ "id": "v1_test", "status": "failed" }),
+    ] {
+        let server = MockServer::start().await;
+        let status = response["status"].as_str().unwrap();
+        let body = response.to_string();
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(body.as_str()))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        run(&server, &[], "指示")
+            .await
+            .code(1)
+            .stdout("")
+            .stderr(format!(
+                "gemini-write: Gemini API の生成が正常に終わりませんでした。\
+                 応答の status が {status} だったため、本文は標準出力に出していません。\n{body}\n"
+            ));
+    }
+}
+
+#[tokio::test]
+async fn status_がなければレスポンス本文を出してエラーにする() {
+    let server = MockServer::start().await;
+    let body = r#"{"id":"v1_test","steps":[{"type":"model_output","content":[{"type":"text","text":"本文"}]}]}"#;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(body))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    run(&server, &[], "指示")
+        .await
+        .failure()
+        .stdout("")
+        .stderr(format!(
+            "gemini-write: レスポンスから本文を取り出せませんでした。\n{body}\n"
+        ));
+}
+
+#[tokio::test]
 async fn steps_がないか空ならレスポンス本文を出してエラーにする() {
     for body in [
-        r#"{"id":"v1_test","status":"failed"}"#,
+        r#"{"id":"v1_test","status":"completed"}"#,
         r#"{"id":"v1_test","status":"completed","steps":[]}"#,
     ] {
         let server = MockServer::start().await;
