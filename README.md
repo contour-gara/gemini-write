@@ -4,6 +4,7 @@
 
 ```sh
 gemini-write [--model <MODEL>] [--level <LEVEL>] [--style <FILE> | --no-style] [--require <FILE>] [--timeout <SECONDS>] < 指示.txt > 出力.md
+gemini-write guide
 ```
 
 Claude Code から呼び出し、日本語の文章の生成を Gemini のモデルに任せるために作った Rust 製の CLI です。標準入力から指示を受け取り、生成された本文だけを標準出力へ出します。既定のモデルは `gemini-4-neon` で、`--model` で別のモデルに切り替えられます。
@@ -50,6 +51,16 @@ gemini-write --model gemini-4-hydrogen --level high --style style.md < 指示.tx
 ### 再試行
 
 HTTP ステータスが 429 か 5xx の場合は、最大 2 回まで再試行します。待ち時間は Retry-After ヘッダーの秒数で、ヘッダーが無ければ 1 回目は 2 秒、2 回目は 4 秒です。ただし、Retry-After ヘッダーの秒数が `--timeout` の秒数より長い場合は、待たずに終了コード 1 で終了します。それ以外のエラーは再試行しません。
+
+## AI エージェントから使う
+
+`gemini-write guide` を実行すると、AI エージェント向けの使い方の説明を標準出力に表示します。説明には、使う場面・依頼文に入れる項目・実行のしかた・出力の確かめ方・守ることを含みます。文章の生成はしないため、API キーが無くても表示できます。ほかのオプションとは同時に指定できず、指定すると終了コード 2 で終了します。
+
+コマンドをインストールしただけでは、Claude Code が自分から gemini-write を使うとは限りません。そのため、使うきっかけになる記載を CLAUDE.md に置きます。使い方は CLAUDE.md に書かず、`gemini-write guide` に任せます。同じ説明を 2 か所に置くと内容がずれるためです。CLAUDE.md への記載例は次のとおりです。
+
+```markdown
+コミットメッセージ、PR、Issue、README など、人が読む日本語の文章を書く前に `gemini-write guide` を実行し、その説明に従う。
+```
 
 ## 環境変数
 

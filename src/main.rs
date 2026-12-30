@@ -3,11 +3,11 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
-use clap::Parser;
+use clap::{Parser, Subcommand};
 
 use gemini_write::{
     Api, DEFAULT_BASE_URL, DEFAULT_LEVEL, DEFAULT_MODEL, DEFAULT_STYLE, DEFAULT_TIMEOUT_SECS,
-    Prompt,
+    GUIDE, Prompt,
 };
 
 const API_KEY_ENV: &str = "GEMINI_WRITE_GEMINI_API_KEY";
@@ -16,6 +16,7 @@ const BASE_URL_ENV: &str = "GEMINI_WRITE_BASE_URL";
 #[derive(Parser)]
 #[command(
     version,
+    args_conflicts_with_subcommands = true,
     about = "標準入力から受け取った指示で Gemini API に文章を生成させ、本文だけを標準出力へ出す"
 )]
 struct Cli {
@@ -57,10 +58,25 @@ struct Cli {
         help = "1 回のリクエストのタイムアウト秒数で、Retry-After で待つ秒数の上限も兼ねる"
     )]
     timeout: u64,
+
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    #[command(
+        about = "AI エージェント向けの使い方を表示するサブコマンドで、依頼文の書き方から出力の確かめ方までを説明する"
+    )]
+    Guide,
 }
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    if let Some(Command::Guide) = cli.command {
+        print!("{GUIDE}");
+        return ExitCode::SUCCESS;
+    }
     let base_url = base_url(std::env::var(BASE_URL_ENV).ok());
     let api_key = std::env::var(API_KEY_ENV)
         .ok()

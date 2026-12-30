@@ -1,6 +1,6 @@
 use assert_cmd::assert::Assert;
 use assert_cmd::cargo::cargo_bin_cmd;
-use gemini_write::DEFAULT_STYLE;
+use gemini_write::{DEFAULT_STYLE, GUIDE, MAX_RETRIES};
 use predicates::prelude::*;
 use serde_json::{Value, json};
 use wiremock::matchers::{body_json, header, method, path};
@@ -205,8 +205,16 @@ async fn style_と_no_style_を同時に指定するとオプションの誤り�
 }
 
 #[test]
-fn 内蔵の文体ルールは足りない情報の前に置く行を決めている() {
-    assert!(DEFAULT_STYLE.contains("「=== 確認したい点 ===」という行"));
+fn 内蔵の文体ルールと_guide_は同じ語句で出力の形と依頼文の項目を示す() {
+    for term in [
+        "=== 確認したい点 ===",
+        "タイトル: ",
+        "そのまま使う語句",
+        "掲載先ごとのルール",
+    ] {
+        assert!(DEFAULT_STYLE.contains(term), "style.md: {term}");
+        assert!(GUIDE.contains(term), "guide.md: {term}");
+    }
 }
 
 #[tokio::test]
@@ -696,6 +704,50 @@ async fn version_でバージョンを表示する() {
 }
 
 #[tokio::test]
+async fn guide_は_api_キーが無くても使い方の説明を表示する() {
+    run_with_env(None, "http://127.0.0.1:9", &["guide"], "")
+        .await
+        .success()
+        .stdout(GUIDE)
+        .stderr("");
+}
+
+#[tokio::test]
+async fn guide_とほかのオプションを同時に指定したら使い方の誤りとして終了する() {
+    for args in [["--style", "a", "guide"], ["guide", "--style", "a"]] {
+        run_with_env(None, "http://127.0.0.1:9", &args, "")
+            .await
+            .code(2)
+            .stdout("")
+            .stderr(predicate::str::contains("--style"));
+    }
+}
+
+#[tokio::test]
+async fn guide_で説明するオプションは_help_にもある() {
+    let assert = run_with_env(None, "http://127.0.0.1:9", &["--help"], "")
+        .await
+        .success();
+    let help = String::from_utf8(assert.get_output().stdout.clone()).unwrap();
+    for option in [
+        "--require <FILE>",
+        "--style <FILE>",
+        "--no-style",
+        "--timeout",
+    ] {
+        assert!(help.contains(option), "--help: {option}");
+        assert!(GUIDE.contains(option), "guide.md: {option}");
+    }
+}
+
+#[test]
+fn guide_のタイムアウトの目安は再試行の回数と合っている() {
+    let requests_and_waits = (MAX_RETRIES + 1) + MAX_RETRIES;
+    assert!(GUIDE.contains(&format!("最大 {MAX_RETRIES} 回まで自動で再試行")));
+    assert!(GUIDE.contains(&format!("`--timeout` の秒数の {requests_and_waits} 倍")));
+}
+
+#[tokio::test]
 async fn help_にオプションの説明と既定値を表示する() {
     let assert = run_with_env(Some(TEST_API_KEY), "http://127.0.0.1:9", &["--help"], "")
         .await
@@ -715,6 +767,7 @@ async fn help_にオプションの説明と既定値を表示する() {
         "本文に残っているかを確かめる語句を 1 行に 1 つずつ書いたファイルのパスで、欠けていれば終了コード 1 で終了する",
         "--timeout <SECONDS>",
         "1 回のリクエストのタイムアウト秒数で、Retry-After で待つ秒数の上限も兼ねる [default: 180]",
+        "AI エージェント向けの使い方を表示するサブコマンドで、依頼文の書き方から出力の確かめ方までを説明する",
     ] {
         assert!(stdout.contains(expected), "{stdout}");
     }
