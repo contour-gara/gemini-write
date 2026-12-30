@@ -22,6 +22,12 @@ fn respond_text(text: &str) -> ResponseTemplate {
     ResponseTemplate::new(200).set_body_json(interaction(json!([model_output(text)])))
 }
 
+fn temp_file(content: &str) -> tempfile::NamedTempFile {
+    let file = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(file.path(), content).unwrap();
+    file
+}
+
 async fn run(server: &MockServer, args: &[&str], stdin: impl AsRef<[u8]>) -> Assert {
     run_with_env(Some(TEST_API_KEY), &server.uri(), args, stdin).await
 }
@@ -50,6 +56,22 @@ async fn run_with_env(
     })
     .await
     .unwrap()
+}
+
+async fn run_with_require(text: &str, phrases: &str) -> Assert {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(respond_text(text))
+        .mount(&server)
+        .await;
+    let require = temp_file(phrases);
+
+    run(
+        &server,
+        &["--require", require.path().to_str().unwrap()],
+        "指示",
+    )
+    .await
 }
 
 #[tokio::test]
@@ -134,8 +156,7 @@ async fn 文体ルールのファイルの中身をシステム指示として�
         .expect(1)
         .mount(&server)
         .await;
-    let style = tempfile::NamedTempFile::new().unwrap();
-    std::fs::write(style.path(), "です・ます調で書く。\n").unwrap();
+    let style = temp_file("です・ます調で書く。\n");
 
     run(
         &server,
@@ -186,6 +207,83 @@ async fn style_と_no_style_を同時に指定するとオプションの誤り�
 #[test]
 fn 内蔵の文体ルールは足りない情報の前に置く行を決めている() {
     assert!(DEFAULT_STYLE.contains("「=== 確認したい点 ===」という行"));
+}
+
+#[tokio::test]
+async fn require_の語句がすべて本文にあれば成功する() {
+    run_with_require("ABC-123 を cargo test で確かめる", "ABC-123\ncargo test\n")
+        .await
+        .success()
+        .stdout("ABC-123 を cargo test で確かめる\n")
+        .stderr("");
+}
+
+#[tokio::test]
+async fn require_の語句が欠けていれば本文と欠けた語句を出して失敗する() {
+    run_with_require("ABC-123 を直す", "cargo test\nABC-123\nhttps://example.com/1\n")
+        .await
+        .code(1)
+        .stdout("ABC-123 を直す\n")
+        .stderr("gemini-write: --require のファイルに書いた語句のうち、次の語句が本文にありませんでした。本文は標準出力に出してあります。\ncargo test\nhttps://example.com/1\n");
+}
+
+#[tokio::test]
+async fn require_の空行と空白だけの行は無視する() {
+    run_with_require("ABC-123 を直す", "\nABC-123\n\n   \n")
+        .await
+        .success()
+        .stdout("ABC-123 を直す\n")
+        .stderr("");
+}
+
+#[tokio::test]
+async fn require_の改行コードが_crlf_でも語句を見つける() {
+    run_with_require(
+        "ABC-123 を cargo test で確かめる",
+        "ABC-123\r\n\r\ncargo test\r\n",
+    )
+    .await
+    .success()
+    .stdout("ABC-123 を cargo test で確かめる\n")
+    .stderr("");
+}
+
+#[tokio::test]
+async fn require_のファイルに_bom_が付いていても語句を見つける() {
+    run_with_require("ABC-123 を直す", "\u{feff}ABC-123\n")
+        .await
+        .success()
+        .stdout("ABC-123 を直す\n")
+        .stderr("");
+}
+
+#[tokio::test]
+async fn require_の語句は前後の空白も含めて探す() {
+    run_with_require("- 項目", "  - 項目\n")
+        .await
+        .code(1)
+        .stdout("- 項目\n")
+        .stderr(predicate::str::ends_with("\n  - 項目\n"));
+}
+
+#[tokio::test]
+async fn require_に語句がなければ生成せずにエラーにする() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(respond_text("本文"))
+        .expect(0)
+        .mount(&server)
+        .await;
+    let require = temp_file("\n  \n");
+    let require = require.path().to_str().unwrap();
+
+    run(&server, &["--require", require], "指示")
+        .await
+        .code(1)
+        .stdout("")
+        .stderr(format!(
+            "gemini-write: --require のファイル {require} に語句がありません。1 行に 1 つずつ語句を書いてください。\n"
+        ));
 }
 
 #[tokio::test]
@@ -327,24 +425,29 @@ async fn 標準入力を_utf_8_として読めなければエラーにする() {
 }
 
 #[tokio::test]
-async fn 文体ルールのファイルを読めなければエラーにする() {
-    let server = MockServer::start().await;
-    Mock::given(method("POST"))
-        .respond_with(respond_text("本文"))
-        .expect(0)
-        .mount(&server)
-        .await;
-    let dir = tempfile::tempdir().unwrap();
-    let missing = dir.path().join("missing.md");
-    let missing = missing.to_str().unwrap();
+async fn オプションで渡したファイルを読めなければ生成せずにエラーにする() {
+    for (option, label) in [
+        ("--style", "文体ルールのファイル"),
+        ("--require", "--require のファイル"),
+    ] {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(respond_text("本文"))
+            .expect(0)
+            .mount(&server)
+            .await;
+        let dir = tempfile::tempdir().unwrap();
+        let missing = dir.path().join("missing.txt");
+        let missing = missing.to_str().unwrap();
 
-    run(&server, &["--style", missing], "指示")
-        .await
-        .failure()
-        .stdout("")
-        .stderr(predicates::str::starts_with(format!(
-            "gemini-write: 文体ルールのファイル {missing} を読めませんでした: "
-        )));
+        run(&server, &[option, missing], "指示")
+            .await
+            .code(1)
+            .stdout("")
+            .stderr(predicates::str::starts_with(format!(
+                "gemini-write: {label} {missing} を読めませんでした: "
+            )));
+    }
 }
 
 #[tokio::test]
@@ -608,6 +711,8 @@ async fn help_にオプションの説明と既定値を表示する() {
         "システム指示として送る文体ルールファイルのパスで、省略時は内蔵の文体ルールを送る",
         "--no-style",
         "--style と同時に指定できず、文体ルールを送らずに生成する",
+        "--require <FILE>",
+        "本文に残っているかを確かめる語句を 1 行に 1 つずつ書いたファイルのパスで、欠けていれば終了コード 1 で終了する",
         "--timeout <SECONDS>",
         "1 回のリクエストのタイムアウト秒数で、Retry-After で待つ秒数の上限も兼ねる [default: 180]",
     ] {

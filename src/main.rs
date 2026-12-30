@@ -45,6 +45,13 @@ struct Cli {
 
     #[arg(
         long,
+        value_name = "FILE",
+        help = "本文に残っているかを確かめる語句を 1 行に 1 つずつ書いたファイルのパスで、欠けていれば終了コード 1 で終了する"
+    )]
+    require: Option<PathBuf>,
+
+    #[arg(
+        long,
         value_name = "SECONDS",
         default_value_t = DEFAULT_TIMEOUT_SECS,
         help = "1 回のリクエストのタイムアウト秒数で、Retry-After で待つ秒数の上限も兼ねる"
@@ -72,6 +79,12 @@ fn run(cli: &Cli, api_key: Option<&str>, base_url: &str) -> Result<(), String> {
         format!("環境変数 {API_KEY_ENV} が未設定か空です。Gemini API のキーを設定してください。")
     })?;
     let style = cli.style.as_deref().map(read_style).transpose()?;
+    let required = cli
+        .require
+        .as_deref()
+        .map(read_required)
+        .transpose()?
+        .unwrap_or_default();
     let input = read_input()?;
     let api = Api {
         base_url,
@@ -96,6 +109,16 @@ fn run(cli: &Cli, api_key: Option<&str>, base_url: &str) -> Result<(), String> {
     if !generated.text.ends_with('\n') {
         println!();
     }
+    let missing: Vec<String> = required
+        .into_iter()
+        .filter(|phrase| !generated.text.contains(phrase))
+        .collect();
+    if !missing.is_empty() {
+        return Err(format!(
+            "--require のファイルに書いた語句のうち、次の語句が本文にありませんでした。本文は標準出力に出してあります。\n{}",
+            missing.join("\n")
+        ));
+    }
     Ok(())
 }
 
@@ -106,9 +129,31 @@ fn base_url(configured: Option<String>) -> String {
 }
 
 fn read_style(path: &Path) -> Result<String, String> {
+    read_file("文体ルールのファイル", path)
+}
+
+fn read_required(path: &Path) -> Result<Vec<String>, String> {
+    let content = read_file("--require のファイル", path)?;
+    let phrases: Vec<String> = content
+        .strip_prefix('\u{feff}')
+        .unwrap_or(&content)
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(str::to_string)
+        .collect();
+    if phrases.is_empty() {
+        return Err(format!(
+            "--require のファイル {path} に語句がありません。1 行に 1 つずつ語句を書いてください。",
+            path = path.display()
+        ));
+    }
+    Ok(phrases)
+}
+
+fn read_file(label: &str, path: &Path) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|err| {
         format!(
-            "文体ルールのファイル {path} を読めませんでした: {err}。",
+            "{label} {path} を読めませんでした: {err}。",
             path = path.display()
         )
     })
