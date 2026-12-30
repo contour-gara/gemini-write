@@ -24,6 +24,8 @@ mise use -g github:contour-gara/gemini-write
 
 エラー、再試行のメッセージ、使用トークン数は標準エラー出力へ出します。終了コードは、成功で 0、失敗で 1、オプションの書き方の誤りで 2 です。生成が途中で切れるなどして、応答の `status` が `completed` 以外だった場合も失敗として扱い、本文は標準出力へ出しません。
 
+リクエストには `store: false` を付けて送ります。これにより、依頼文と出力のやり取りを Google 側に保存しない設定になります。
+
 ```sh
 gemini-write --model gemini-4-hydrogen --level high --style style.md < 指示.txt > 出力.md
 ```

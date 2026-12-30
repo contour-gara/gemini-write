@@ -78,7 +78,8 @@ async fn ヘッダーと既定のモデル_思考レベルと指示を送る() {
         .and(body_json(json!({
             "model": "gemini-4-neon",
             "input": "指示",
-            "generation_config": { "thinking_level": "low" }
+            "generation_config": { "thinking_level": "low" },
+            "store": false
         })))
         .respond_with(respond_text("本文"))
         .expect(1)
@@ -96,7 +97,8 @@ async fn モデルと思考レベルを指定するとその値を送る() {
         .and(body_json(json!({
             "model": "gemini-4-hydrogen",
             "input": "指示",
-            "generation_config": { "thinking_level": "xhigh" }
+            "generation_config": { "thinking_level": "xhigh" },
+            "store": false
         })))
         .respond_with(respond_text("本文"))
         .expect(1)
@@ -122,7 +124,8 @@ async fn 文体ルールのファイルの中身をシステム指示として�
             "model": "gemini-4-neon",
             "system_instruction": "です・ます調で書く。\n",
             "input": "指示",
-            "generation_config": { "thinking_level": "low" }
+            "generation_config": { "thinking_level": "low" },
+            "store": false
         })))
         .respond_with(respond_text("本文"))
         .expect(1)

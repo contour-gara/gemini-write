@@ -169,6 +169,7 @@ fn request_body(prompt: &Prompt) -> Value {
         "model": prompt.model,
         "input": prompt.input,
         "generation_config": { "thinking_level": prompt.level },
+        "store": false,
     });
     if let Some(system_instruction) = prompt.system_instruction {
         body["system_instruction"] = json!(system_instruction);
