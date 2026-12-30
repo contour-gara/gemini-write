@@ -756,6 +756,12 @@ fn guide_のタイムアウトの目安は再試行の回数と合っている()
     assert!(GUIDE.contains(&format!("`--timeout` の秒数の {requests_and_waits} 倍")));
 }
 
+#[test]
+fn guide_の依頼文の型は行内コードにしたい語句の書き方を示している() {
+    let (_, phrases) = GUIDE.split_once("## そのまま使う語句\n").unwrap();
+    assert!(phrases.lines().next().unwrap().contains("バッククォート"));
+}
+
 #[tokio::test]
 async fn help_にオプションの説明と既定値を表示する() {
     let assert = run_with_env(Some(TEST_API_KEY), "http://127.0.0.1:9", &["--help"], "")
